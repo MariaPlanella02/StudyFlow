@@ -5,6 +5,38 @@ dotenv.config();
 
 const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY as string);
 
+async function generarAmbReintents(
+  model: ReturnType<typeof genAI.getGenerativeModel>,
+  prompt: string,
+): Promise<string> {
+  const maxIntents = 3;
+
+  for (let intent = 1; intent <= maxIntents; intent++) {
+    try {
+      const resultat = await model.generateContent(prompt);
+      return resultat.response.text();
+    } catch (error: unknown) {
+      const status = (error as { status?: number })?.status;
+
+      if (status !== 503 || intent === maxIntents) {
+        throw error;
+      }
+
+      const espera = 1000 * Math.pow(2, intent - 1);
+
+      console.warn(
+        `Gemini no disponible (503). Reintent ${intent}/${maxIntents - 1} en ${espera} ms.`,
+      );
+
+      await new Promise<void>((resolve) => {
+        setTimeout(resolve, espera);
+      });
+    }
+  }
+
+  throw new Error("No s'ha pogut obtenir resposta de Gemini.");
+}
+
 export async function generarResum(material: string): Promise<string> {
   try {
     const model = genAI.getGenerativeModel({
@@ -276,7 +308,5 @@ Material:
 ${material}
 `;
 
-  const result = await model.generateContent(prompt);
-
-  return result.response.text();
+  return await generarAmbReintents(model, prompt);
 }

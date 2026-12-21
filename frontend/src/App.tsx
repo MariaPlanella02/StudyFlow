@@ -1,9 +1,21 @@
 import * as pdfjsLib from 'pdfjs-dist'
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import './App.css'
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker
+
+const API_URL = "http://localhost:3000";
+
+async function apiFetch(
+  ruta: string,
+  opciones: RequestInit = {}
+) {
+  return fetch(`${API_URL}${ruta}`, {
+    ...opciones,
+    credentials: "include",
+  });
+}
 
 function App() {
   const [material, setMaterial] = useState('')
@@ -29,6 +41,125 @@ function App() {
   const [respostaSeleccionada,
     setRespostaSeleccionada] =
     useState<string | null>(null);  
+
+  const [usuari, setUsuari] = useState<{
+    id: number;
+    nom: string;
+    email: string;
+  } | null>(null);
+
+  const [comprovantSessio, setComprovantSessio] = useState(true);
+  const [modeAcces, setModeAcces] = useState<"login" | "registre">("login");
+
+  const [nomAcces, setNomAcces] = useState("");
+  const [emailAcces, setEmailAcces] = useState("");
+  const [contrasenyaAcces, setContrasenyaAcces] = useState("");
+  const [errorAcces, setErrorAcces] = useState("");
+  const [carregantAcces, setCarregantAcces] = useState(false);
+
+  useEffect(() => {
+    let actiu = true;
+
+    async function comprovarSessio() {
+        try {
+          const resposta = await apiFetch("/api/usuari");
+
+          if (resposta.ok) {
+            const dades = await resposta.json();
+
+            if (actiu) {
+              setUsuari(dades);
+            }
+          }
+        } catch (error) {
+          console.error("Error comprovant sessió:", error);
+        } finally {
+          if (actiu) {
+            setComprovantSessio(false);
+          }
+        }
+      }
+
+      comprovarSessio();
+
+      return () => {
+        actiu = false;
+      };
+    }, []);
+
+    async function gestionarAcces() {
+      setErrorAcces("");
+      setCarregantAcces(true);
+
+      try {
+        const ruta =
+          modeAcces === "registre"
+            ? "/api/registre"
+            : "/api/login";
+
+        const resposta = await apiFetch(ruta, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            nom: nomAcces,
+            email: emailAcces,
+            contrasenya: contrasenyaAcces,
+          }),
+        });
+
+        const dades = await resposta.json();
+
+        if (!resposta.ok) {
+          setErrorAcces(dades.error || "Error d'autenticació");
+          return;
+        }
+
+        if (modeAcces === "registre") {
+          setModeAcces("login");
+          setContrasenyaAcces("");
+          setErrorAcces("Compte creat. Ara inicia sessió.");
+        } else {
+          setUsuari(dades.usuari);
+          setContrasenyaAcces("");
+          setPantalla("home");
+        }
+      } catch (error) {
+        console.error(error);
+        setErrorAcces("No s'ha pogut connectar amb el servidor.");
+      } finally {
+        setCarregantAcces(false);
+      }
+    }
+
+    async function tancarSessio() {
+      try {
+        const resposta = await apiFetch("/api/logout", {
+          method: "POST",
+        });
+
+        if (!resposta.ok) {
+          throw new Error("No s'ha pogut tancar la sessió");
+        }
+
+        setUsuari(null);
+        setMaterial("");
+        setMaterialId(null);
+        setResums([]);
+        setPreguntes([]);
+        setResumSeleccionat(null);
+        setPreguntaSeleccionada(null);
+        setRespostaUsuari("");
+        setRespostaSeleccionada(null);
+        setResultatResposta(null);
+        setRespostaBloquejada(false);
+        setPantalla("home");
+      } catch (error) {
+        console.error(error);
+        setMissatge("Error en tancar la sessió.");
+      }
+    }
 
   async function handlePdfChange(
     event: React.ChangeEvent<HTMLInputElement>,
@@ -101,18 +232,13 @@ async function handleSubmit() {
   try {
     setCarregant(true);
 
-    const resposta = await fetch(
-      "http://localhost:3000/api/material",
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          material,
-        }),
-      }
-    );
+    const resposta = await apiFetch("/api/material", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ material }),
+    });
 
     const dades = await resposta.json();
 
@@ -140,9 +266,7 @@ async function handleSubmit() {
 
 async function carregarResums() {
   try {
-    const resposta = await fetch(
-      "http://localhost:3000/api/resums"
-    );
+    const resposta = await apiFetch("/api/resums");
 
     const dades = await resposta.json();
 
@@ -163,9 +287,7 @@ async function carregarPreguntes() {
 
     if (!materialId) return;
 
-    const resposta = await fetch(
-      `http://localhost:3000/api/preguntes/${materialId}`
-    );
+    const resposta = await apiFetch(`/api/preguntes/${materialId}`);
 
     const dades = await resposta.json();
 
@@ -184,8 +306,8 @@ async function guardarResposta(
   feedback?: string
 ) {
 
-  await fetch(
-    "http://localhost:3000/api/resposta",
+  await apiFetch(
+    "/api/resposta",
     {
       method: "POST",
       headers: {
@@ -207,8 +329,8 @@ async function carregarResposta(
   preguntaId: number
 ) {
 
-  const resposta = await fetch(
-    `http://localhost:3000/api/resposta/${preguntaId}`
+  const resposta = await apiFetch(
+    `/api/resposta/${preguntaId}`
   );
 
   const dades = await resposta.json();
@@ -216,6 +338,95 @@ async function carregarResposta(
   return dades;
 }
 
+if (comprovantSessio) {
+    return (
+      <div className="app">
+        <main className="main-content">
+          <section className="study-card">
+            <p>Comprovant sessió...</p>
+          </section>
+        </main>
+      </div>
+    );
+  }
+
+  if (!usuari) {
+    return (
+      <div className="app">
+        <main className="main-content">
+          <section className="study-card">
+            <h1>StudyFlow</h1>
+
+            <h2>
+              {modeAcces === "login"
+                ? "Iniciar sessió"
+                : "Crear un compte"}
+            </h2>
+
+            {modeAcces === "registre" && (
+              <>
+                <label>Nom</label>
+                <input
+                  type="text"
+                  value={nomAcces}
+                  onChange={(e) => setNomAcces(e.target.value)}
+                  placeholder="El teu nom"
+                />
+              </>
+            )}
+
+            <label>Correu electrònic</label>
+            <input
+              type="email"
+              value={emailAcces}
+              onChange={(e) => setEmailAcces(e.target.value)}
+              placeholder="exemple@correu.com"
+            />
+
+            <label>Contrasenya</label>
+            <input
+              type="password"
+              value={contrasenyaAcces}
+              onChange={(e) => setContrasenyaAcces(e.target.value)}
+              placeholder="La teva contrasenya"
+            />
+
+            {errorAcces && (
+              <p className="feedback">{errorAcces}</p>
+            )}
+
+            <button
+              className="primary-button"
+              disabled={carregantAcces}
+              onClick={gestionarAcces}
+            >
+              {carregantAcces
+                ? "Carregant..."
+                : modeAcces === "login"
+                  ? "Entrar"
+                  : "Registrar-se"}
+            </button>
+
+            <p>
+              <button
+                type="button"
+                onClick={() => {
+                  setModeAcces(
+                    modeAcces === "login" ? "registre" : "login"
+                  );
+                  setErrorAcces("");
+                }}
+              >
+                {modeAcces === "login"
+                  ? "No tens compte? Registra't"
+                  : "Ja tens compte? Inicia sessió"}
+              </button>
+            </p>
+          </section>
+        </main>
+      </div>
+    );
+  }
 
 if (pantalla === "menu") {
   return (
@@ -443,17 +654,15 @@ if (
 
                   try {
 
-                    const resposta = await fetch(
-                      "http://localhost:3000/api/corregir-oberta",
+                    const resposta = await apiFetch(
+                      "/api/corregir-oberta",
                       {
                         method: "POST",
                         headers: {
                           "Content-Type": "application/json",
                         },
                         body: JSON.stringify({
-                          pregunta: pregunta.pregunta,
-                          respostaModel:
-                            pregunta.resposta_correcta,
+                          preguntaId: pregunta.id,
                           respostaUsuari,
                         }),
                       }
@@ -535,8 +744,8 @@ if (pantalla === "preguntes") {
             className="primary-button"
             onClick={async () => {
 
-              const resposta = await fetch(
-                `http://localhost:3000/api/questionari-adaptat/${materialId}`,
+              const resposta = await apiFetch(
+                `/api/questionari-adaptat/${materialId}`,
                 {
                   method: "POST",
                 }
@@ -688,6 +897,16 @@ if (pantalla === "resums") {
           <span>StudyFlow</span>
         </a>
         <span className="header-label">El teu espai d’estudi</span>
+        <div>
+          <span>Hola, {usuari.nom}</span>
+
+          <button
+            type="button"
+            onClick={tancarSessio}
+          >
+            Tancar sessió
+          </button>
+        </div>
       </header>
 
       <main className="main-content">
