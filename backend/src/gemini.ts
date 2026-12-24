@@ -40,24 +40,20 @@ async function generarAmbReintents(
 export async function generarResum(material: string): Promise<string> {
   try {
     const model = genAI.getGenerativeModel({
-      model: "gemini-3.5-flash-lite",
+      model: "gemini-3.1-flash-lite",
     });
 
     const prompt = `
-Ets un assistent educatiu.
+    Ets un assistent educatiu.
 
-Genera un resum clar, estructurat i fàcil d'estudiar
-del següent material.
+    Genera un resum clar, estructurat i fàcil d'estudiar
+    del següent material.
 
-Material:
-${material}
-`;
+    Material:
+    ${material}
+    `;
 
-    const result = await model.generateContent(prompt);
-
-    const response = await result.response;
-
-    return response.text();
+    return await generarAmbReintents(model, prompt);
   } catch (error) {
     console.error("Error generant resum amb Gemini:", error);
 
@@ -152,9 +148,7 @@ export async function generarQestionari(
     ${material}
     `;
 
-  const result = await model.generateContent(prompt);
-
-  return result.response.text();
+  return await generarAmbReintents(model, prompt);
 }
 
 export async function corregirRespostaOberta(
@@ -230,9 +224,7 @@ Material:
 ${material}
 `;
 
-  const result = await model.generateContent(prompt);
-
-  return result.response.text();
+  return await generarAmbReintents(model, prompt);
 }
 
 export async function generarQuestionariAdaptat(

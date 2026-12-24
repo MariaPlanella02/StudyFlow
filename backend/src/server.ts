@@ -225,7 +225,6 @@ app.post("/api/material", async (req, res) => {
   }
 
   try {
-    // Guardar material
     const resultat = await pool.query(
       `
       INSERT INTO material_estudi (
@@ -240,10 +239,8 @@ app.post("/api/material", async (req, res) => {
 
     const materialId = resultat.rows[0].id;
 
-    // Generar resum
     const resum = await generarResum(material);
 
-    // Guardar resum
     await pool.query(
       `
       UPDATE material_estudi
@@ -253,7 +250,6 @@ app.post("/api/material", async (req, res) => {
       [resum, materialId],
     );
 
-    // Extreure temes
     const temesJson = await extraureTemes(material);
 
     const temes = JSON.parse(temesJson);
@@ -274,12 +270,10 @@ app.post("/api/material", async (req, res) => {
       );
     }
 
-    // Generar qüestionari
     const quiz = await generarQestionari(material, temes.temes);
 
     const preguntes = JSON.parse(quiz);
 
-    // Guardar qüestionari
     const questionariResult = await pool.query(
       `
         INSERT INTO questionari (
@@ -299,7 +293,6 @@ app.post("/api/material", async (req, res) => {
 
     const questionariId = questionariResult.rows[0].id;
 
-    // Guardar preguntes
     for (const pregunta of preguntes.preguntes) {
       if (!pregunta.correcta) {
         console.log("Pregunta sense resposta correcta:", pregunta);
@@ -404,6 +397,7 @@ app.get("/api/resums", async (req, res) => {
       `
       SELECT
         id,
+        titol,
         resum,
         data_creacio
       FROM material_estudi
@@ -439,7 +433,16 @@ app.get("/api/preguntes/:materialId", async (req, res) => {
     const resultat = await pool.query(
       `
       SELECT
-        p.*,
+        p.id,
+        p.material_id,
+        p.questionari_id,
+        p.tema,
+        p.tipus,
+        p.pregunta,
+        p.opcio_a,
+        p.opcio_b,
+        p.opcio_c,
+        p.opcio_d,
         q.nom AS nom_questionari,
         q.adaptat
       FROM pregunta p
@@ -475,13 +478,13 @@ app.post("/api/resposta", async (req, res) => {
   }
 
   try {
-    const { preguntaId, respostaUsuari, correcta, puntuacio, feedback } =
-      req.body;
+    const { preguntaId, respostaUsuari } = req.body;
 
     if (
       !Number.isInteger(preguntaId) ||
       typeof respostaUsuari !== "string" ||
-      typeof correcta !== "boolean"
+      !respostaUsuari.trim() ||
+      respostaUsuari.length > 10000
     ) {
       return res.status(400).json({
         error: "Dades de resposta incorrectes",
@@ -490,34 +493,18 @@ app.post("/api/resposta", async (req, res) => {
 
     const resultat = await pool.query(
       `
-      INSERT INTO resposta (
-        pregunta_id,
-        resposta_usuari,
-        correcta,
-        puntuacio,
-        feedback
-      )
       SELECT
         p.id,
-        $2,
-        $3,
-        $4,
-        $5
+        p.tipus,
+        p.pregunta,
+        p.resposta_correcta
       FROM pregunta p
       INNER JOIN material_estudi m
         ON m.id = p.material_id
       WHERE p.id = $1
-        AND m.usuari_id = $6
-      RETURNING id
+        AND m.usuari_id = $2
       `,
-      [
-        preguntaId,
-        respostaUsuari,
-        correcta,
-        puntuacio ?? null,
-        feedback ?? null,
-        usuariId,
-      ],
+      [preguntaId, usuariId],
     );
 
     if (resultat.rows.length === 0) {
@@ -526,14 +513,104 @@ app.post("/api/resposta", async (req, res) => {
       });
     }
 
+    const pregunta = resultat.rows[0];
+
+    const existent = await pool.query(
+      `
+      SELECT id
+      FROM resposta
+      WHERE pregunta_id = $1
+      LIMIT 1
+      `,
+      [preguntaId],
+    );
+
+    if (existent.rows.length > 0) {
+      return res.status(409).json({
+        error: "Aquesta pregunta ja ha estat resposta",
+      });
+    }
+
+    let correcta: boolean;
+    let puntuacio: number | null = null;
+    let feedback: string | null = null;
+    let respostaFinal = respostaUsuari.trim();
+
+    if (pregunta.tipus === "test") {
+      respostaFinal = respostaFinal.toUpperCase();
+
+      if (!["A", "B", "C", "D"].includes(respostaFinal)) {
+        return res.status(400).json({
+          error: "Opció de resposta no vàlida",
+        });
+      }
+
+      correcta =
+        respostaFinal === pregunta.resposta_correcta.trim().toUpperCase();
+
+      feedback = correcta
+        ? "Resposta correcta"
+        : `Resposta incorrecta. Resposta correcta: ${pregunta.resposta_correcta}`;
+    } else if (pregunta.tipus === "oberta") {
+      const resultatGemini = await corregirRespostaOberta(
+        pregunta.pregunta,
+        pregunta.resposta_correcta,
+        respostaFinal,
+      );
+
+      const jsonNet = resultatGemini
+        .replace(/```json/g, "")
+        .replace(/```/g, "")
+        .trim();
+
+      const correccio = JSON.parse(jsonNet);
+
+      if (
+        typeof correccio.correcta !== "boolean" ||
+        !Number.isInteger(correccio.puntuacio) ||
+        correccio.puntuacio < 0 ||
+        correccio.puntuacio > 10 ||
+        typeof correccio.feedback !== "string"
+      ) {
+        throw new Error("Correcció de Gemini no vàlida");
+      }
+
+      correcta = correccio.correcta;
+      puntuacio = correccio.puntuacio;
+      feedback = correccio.feedback;
+    } else {
+      return res.status(400).json({
+        error: "Tipus de pregunta desconegut",
+      });
+    }
+
+    const respostaGuardada = await pool.query(
+      `
+      INSERT INTO resposta (
+        pregunta_id,
+        resposta_usuari,
+        correcta,
+        puntuacio,
+        feedback
+      )
+      VALUES ($1, $2, $3, $4, $5)
+      RETURNING id
+      `,
+      [preguntaId, respostaFinal, correcta, puntuacio, feedback],
+    );
+
     return res.json({
-      missatge: "Resposta guardada",
+      missatge: "Resposta corregida i guardada",
+      id: respostaGuardada.rows[0].id,
+      correcta,
+      puntuacio,
+      feedback,
     });
   } catch (error) {
     console.error(error);
 
     return res.status(500).json({
-      error: "Error guardant resposta",
+      error: "Error corregint o guardant resposta",
     });
   }
 });
@@ -552,7 +629,9 @@ app.get("/api/resposta/:preguntaId", async (req, res) => {
 
     const resultat = await pool.query(
       `
-      SELECT r.*
+      SELECT
+        r.*,
+        p.resposta_correcta
       FROM resposta r
       INNER JOIN pregunta p
         ON p.id = r.pregunta_id
@@ -899,6 +978,336 @@ app.post("/api/questionari-adaptat/:materialId", async (req, res) => {
 
     res.status(500).json({
       error: "Error generant qüestionari adaptat",
+    });
+  }
+});
+
+app.get("/api/questionaris", async (req, res) => {
+  const usuariId = req.session.usuariId;
+
+  if (!usuariId) {
+    return res.status(401).json({
+      error: "Cal iniciar sessió",
+    });
+  }
+
+  try {
+    const resultat = await pool.query(
+      `
+      SELECT
+        q.id,
+        q.material_id,
+        q.nom,
+        q.adaptat,
+        q.data_creacio,
+        m.titol AS titol_material,
+        COUNT(p.id)::integer AS total_preguntes
+      FROM questionari q
+      INNER JOIN material_estudi m
+        ON m.id = q.material_id
+      LEFT JOIN pregunta p
+        ON p.questionari_id = q.id
+      WHERE m.usuari_id = $1
+      GROUP BY
+        q.id,
+        q.material_id,
+        q.nom,
+        q.adaptat,
+        q.data_creacio,
+        m.titol,
+        m.id
+      ORDER BY q.data_creacio DESC, q.id DESC
+      `,
+      [usuariId],
+    );
+
+    return res.json(resultat.rows);
+  } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      error: "Error carregant qüestionaris",
+    });
+  }
+});
+
+app.patch("/api/material/:materialId/titol", async (req, res) => {
+  const usuariId = req.session.usuariId;
+
+  if (!usuariId) {
+    return res.status(401).json({
+      error: "Cal iniciar sessió",
+    });
+  }
+
+  try {
+    const materialId = Number(req.params.materialId);
+    const { titol } = req.body;
+
+    if (
+      !Number.isInteger(materialId) ||
+      materialId <= 0 ||
+      typeof titol !== "string" ||
+      !titol.trim() ||
+      titol.trim().length > 255
+    ) {
+      return res.status(400).json({
+        error: "Introdueix un títol vàlid de màxim 255 caràcters",
+      });
+    }
+
+    const resultat = await pool.query(
+      `
+      UPDATE material_estudi
+      SET titol = $1
+      WHERE id = $2
+        AND usuari_id = $3
+      RETURNING id, titol
+      `,
+      [titol.trim(), materialId, usuariId],
+    );
+
+    if (resultat.rows.length === 0) {
+      return res.status(404).json({
+        error: "Material no trobat",
+      });
+    }
+
+    return res.json({
+      missatge: "Títol actualitzat correctament",
+      material: resultat.rows[0],
+    });
+  } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      error: "Error actualitzant el títol",
+    });
+  }
+});
+
+app.delete("/api/material/:materialId", async (req, res) => {
+  const usuariId = req.session.usuariId;
+  const materialId = Number(req.params.materialId);
+
+  if (!usuariId) {
+    return res.status(401).json({
+      error: "Cal iniciar sessió",
+    });
+  }
+
+  if (!Number.isInteger(materialId) || materialId <= 0) {
+    return res.status(400).json({
+      error: "Identificador de material no vàlid",
+    });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    const materialResult = await client.query(
+      `
+      SELECT id
+      FROM material_estudi
+      WHERE id = $1 AND usuari_id = $2
+      FOR UPDATE
+      `,
+      [materialId, usuariId],
+    );
+
+    if (materialResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(404).json({
+        error: "Material no trobat",
+      });
+    }
+
+    await client.query(
+      `
+      DELETE FROM resposta
+      WHERE pregunta_id IN (
+        SELECT id FROM pregunta WHERE material_id = $1
+      )
+      `,
+      [materialId],
+    );
+
+    await client.query("DELETE FROM pregunta WHERE material_id = $1", [
+      materialId,
+    ]);
+
+    await client.query("DELETE FROM questionari WHERE material_id = $1", [
+      materialId,
+    ]);
+
+    await client.query("DELETE FROM tema WHERE material_id = $1", [materialId]);
+
+    await client.query(
+      `
+      DELETE FROM material_estudi
+      WHERE id = $1 AND usuari_id = $2
+      `,
+      [materialId, usuariId],
+    );
+
+    await client.query("COMMIT");
+
+    return res.json({
+      missatge: "Material i dades associades eliminats correctament",
+    });
+  } catch (error) {
+    await client.query("ROLLBACK");
+    console.error(error);
+
+    return res.status(500).json({
+      error: "Error eliminant el material",
+    });
+  } finally {
+    client.release();
+  }
+});
+
+app.get("/api/estadistiques", async (req, res) => {
+  const usuariId = req.session.usuariId;
+
+  if (!usuariId) {
+    return res.status(401).json({
+      error: "Cal iniciar sessió",
+    });
+  }
+
+  try {
+    const resultat = await pool.query(
+      `
+      SELECT
+        (
+          SELECT COUNT(*)::integer
+          FROM material_estudi
+          WHERE usuari_id = $1
+        ) AS "totalMaterials",
+
+        (
+          SELECT COUNT(*)::integer
+          FROM questionari q
+          INNER JOIN material_estudi m
+            ON m.id = q.material_id
+          WHERE m.usuari_id = $1
+        ) AS "totalQuestionaris",
+
+        (
+          SELECT COUNT(*)::integer
+          FROM resposta r
+          INNER JOIN pregunta p
+            ON p.id = r.pregunta_id
+          INNER JOIN material_estudi m
+            ON m.id = p.material_id
+          WHERE m.usuari_id = $1
+        ) AS "preguntesRespostes",
+
+        (
+          SELECT COALESCE(
+            ROUND(
+              100.0 * COUNT(*) FILTER (
+                WHERE r.correcta = true
+              ) / NULLIF(COUNT(*), 0),
+              2
+            ),
+            0
+          )
+          FROM resposta r
+          INNER JOIN pregunta p
+            ON p.id = r.pregunta_id
+          INNER JOIN material_estudi m
+            ON m.id = p.material_id
+          WHERE m.usuari_id = $1
+        ) AS "percentatgeEncerts"
+      `,
+      [usuariId],
+    );
+
+    const evolucioResult = await pool.query(
+      `
+      SELECT
+        q.id AS "questionariId",
+        COALESCE(m.titol, 'Resum ' || m.id::text)
+          AS "material",
+        CASE
+          WHEN q.adaptat THEN 'Adaptat'
+          ELSE 'Inicial'
+        END AS "tipus",
+        COUNT(r.id)::integer AS "respostes",
+        ROUND(
+          AVG(
+            CASE
+              WHEN p.tipus = 'test' THEN
+                CASE
+                  WHEN r.correcta = true THEN 100.0
+                  ELSE 0.0
+                END
+
+              WHEN p.tipus = 'oberta' THEN
+                r.puntuacio * 10.0
+
+              ELSE NULL
+            END
+          ),
+          2
+        ) AS "percentatgePuntuacio"
+      FROM questionari q
+      INNER JOIN material_estudi m
+        ON m.id = q.material_id
+      INNER JOIN pregunta p
+        ON p.questionari_id = q.id
+      LEFT JOIN resposta r
+        ON r.pregunta_id = p.id
+      WHERE m.usuari_id = $1
+      GROUP BY
+        q.id,
+        q.adaptat,
+        q.data_creacio,
+        m.id,
+        m.titol
+      HAVING COUNT(r.id) > 0
+      ORDER BY q.data_creacio ASC, q.id ASC
+      `,
+      [usuariId],
+    );
+
+    const reforcResult = await pool.query(
+      `
+      SELECT
+        p.tema AS "tema",
+        COUNT(r.id)::integer AS "totalRespostes",
+        COUNT(*) FILTER (
+          WHERE r.correcta = false
+        )::integer AS "errors"
+      FROM resposta r
+      INNER JOIN pregunta p
+        ON p.id = r.pregunta_id
+      INNER JOIN material_estudi m
+        ON m.id = p.material_id
+      WHERE m.usuari_id = $1
+      GROUP BY p.tema
+      HAVING COUNT(*) FILTER (
+        WHERE r.correcta = false
+      ) > 0
+      ORDER BY "errors" DESC, "tema" ASC
+      `,
+      [usuariId],
+    );
+
+    return res.json({
+      resumGeneral: resultat.rows[0],
+      evolucio: evolucioResult.rows,
+      temesReforc: reforcResult.rows,
+    });
+  } catch (error) {
+    console.error(error);
+
+    return res.status(500).json({
+      error: "Error obtenint estadístiques",
     });
   }
 });

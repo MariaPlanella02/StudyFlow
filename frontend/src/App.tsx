@@ -1,7 +1,18 @@
-import * as pdfjsLib from 'pdfjs-dist'
-import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
-import { useEffect, useRef, useState } from 'react'
-import './App.css'
+import * as pdfjsLib from 'pdfjs-dist';
+import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  Line,
+  LineChart,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from "recharts";
+import './App.css';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker
 
@@ -56,6 +67,48 @@ function App() {
   const [contrasenyaAcces, setContrasenyaAcces] = useState("");
   const [errorAcces, setErrorAcces] = useState("");
   const [carregantAcces, setCarregantAcces] = useState(false);
+  const [questionaris, setQuestionaris] = useState<any[]>([]);
+  const [questionariSeleccionat, setQuestionariSeleccionat] =
+    useState<number | null>(null);
+
+  const [resumEditant, setResumEditant] =
+    useState<number | null>(null);
+
+  const [titolEditat, setTitolEditat] = useState("");
+  const [guardantTitol, setGuardantTitol] = useState(false);
+
+  const [resumPerEliminar, setResumPerEliminar] = useState<{
+    id: number;
+    titol: string;
+  } | null>(null);
+
+  const [eliminant, setEliminant] = useState(false);
+  const [errorEliminacio, setErrorEliminacio] = useState("");
+
+  const [estadistiques, setEstadistiques] = useState<{
+    totalMaterials: number;
+    totalQuestionaris: number;
+    preguntesRespostes: number;
+    percentatgeEncerts: number;
+  } | null>(null);
+
+  type Evolucio = {
+    questionariId: number;
+    material: string;
+    tipus: string;
+    respostes: number;
+    percentatgePuntuacio: number;
+  };
+
+  type TemaReforc = {
+    tema: string;
+    totalRespostes: number;
+    errors: number;
+  };
+
+  const [evolucio, setEvolucio] = useState<Evolucio[]>([]);
+  const [temesReforc, setTemesReforc] = useState<TemaReforc[]>([]);
+
 
   useEffect(() => {
     let actiu = true;
@@ -268,19 +321,67 @@ async function carregarResums() {
   try {
     const resposta = await apiFetch("/api/resums");
 
+    if (!resposta.ok) {
+      throw new Error("Error carregant resums");
+    }
+
     const dades = await resposta.json();
 
     setResums(
       dades.map((resum: any) => ({
         id: resum.id,
-        titol: `Resum ${resum.id}`,
+        titol: resum.titol || `Resum ${resum.id}`,
         contingut: resum.resum,
       }))
     );
   } catch (error) {
     console.error(error);
+    setMissatge("No s'han pogut carregar els resums.");
   }
 }
+
+async function canviarTitolResum(
+  materialId: number,
+  titolNou: string
+) {
+  try {
+    const resposta = await apiFetch(
+      `/api/material/${materialId}/titol`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          titol: titolNou,
+        }),
+      }
+    );
+
+    const dades = await resposta.json();
+
+    if (!resposta.ok) {
+      throw new Error(dades.error || "Error actualitzant el títol");
+    }
+
+    setResums((anteriors) =>
+      anteriors.map((resum) =>
+        resum.id === materialId
+          ? { ...resum, titol: dades.material.titol }
+          : resum
+      )
+    );
+
+    await carregarQuestionaris();
+
+    return true;
+  } catch (error) {
+    console.error(error);
+    setMissatge("No s'ha pogut canviar el títol.");
+    return false;
+  }
+}
+
 
 async function carregarPreguntes() {
   try {
@@ -298,31 +399,53 @@ async function carregarPreguntes() {
   }
 }
 
-async function guardarResposta(
-  preguntaId: number,
-  respostaUsuari: string,
-  correcta: boolean,
-  puntuacio?: number,
-  feedback?: string
-) {
+async function eliminarResum() {
+  if (!resumPerEliminar || eliminant) return;
 
-  await apiFetch(
-    "/api/resposta",
-    {
-      method: "POST",
-      headers: {
-        "Content-Type":
-          "application/json",
-      },
-      body: JSON.stringify({
-        preguntaId,
-        respostaUsuari,
-        correcta,
-        puntuacio,
-        feedback,
-      }),
+  setEliminant(true);
+  setErrorEliminacio("");
+
+  try {
+    const resposta = await apiFetch(
+      `/api/material/${resumPerEliminar.id}`,
+      { method: "DELETE" }
+    );
+
+    const dades = await resposta.json();
+
+    if (!resposta.ok) {
+      throw new Error(dades.error || "Error eliminant material");
     }
-  );
+
+    const idEliminat = resumPerEliminar.id;
+
+    setResums((anteriors) =>
+      anteriors.filter((resum) => resum.id !== idEliminat)
+    );
+
+    setQuestionaris((anteriors) =>
+      anteriors.filter(
+        (questionari) => questionari.material_id !== idEliminat
+      )
+    );
+
+    if (materialId === idEliminat) {
+      setMaterialId(null);
+      setPreguntes([]);
+      setQuestionariSeleccionat(null);
+    }
+
+    setResumPerEliminar(null);
+
+  } catch (error) {
+    setErrorEliminacio(
+      error instanceof Error
+        ? error.message
+        : "No s'ha pogut eliminar el material"
+    );
+  } finally {
+    setEliminant(false);
+  }
 }
 
 async function carregarResposta(
@@ -336,6 +459,22 @@ async function carregarResposta(
   const dades = await resposta.json();
 
   return dades;
+}
+
+async function carregarQuestionaris() {
+  try {
+    const resposta = await apiFetch("/api/questionaris");
+
+    if (!resposta.ok) {
+      throw new Error("Error carregant qüestionaris");
+    }
+
+    const dades = await resposta.json();
+    setQuestionaris(dades);
+  } catch (error) {
+    console.error(error);
+    setMissatge("No s'han pogut carregar els qüestionaris.");
+  }
 }
 
 if (comprovantSessio) {
@@ -428,9 +567,162 @@ if (comprovantSessio) {
     );
   }
 
+if (pantalla === "estadistiques") {
+  return (
+    <div className="app">
+      <main className="main-content">
+        <section className="study-card">
+          <h1>El meu progrés</h1>
+          <p>Consulta les teves estadístiques d'aprenentatge.</p>
+
+          {estadistiques && (
+            <div className="stats-grid">
+              <div className="stat-card">
+                <h3>Materials d'estudi</h3>
+                <strong>{estadistiques.totalMaterials}</strong>
+              </div>
+
+              <div className="stat-card">
+                <h3>Qüestionaris creats</h3>
+                <strong>{estadistiques.totalQuestionaris}</strong>
+              </div>
+
+              <div className="stat-card">
+                <h3>Respostes registrades</h3>
+                <strong>{estadistiques.preguntesRespostes}</strong>
+              </div>
+
+              <div className="stat-card">
+                <h3>Percentatge d'encerts</h3>
+                <strong>
+                  {estadistiques.percentatgeEncerts}%
+                </strong>
+              </div>
+            </div>
+            
+          )}
+
+          <h2>Evolució de les puntuacions</h2>
+
+          <p>
+            Puntuació mitjana per qüestionari, combinant
+            preguntes tipus test i obertes.
+          </p>
+
+          <div className="chart-container">
+            {evolucio.length > 0 ? (
+              <ResponsiveContainer width="100%" height={300}>
+                <LineChart data={evolucio}>
+                  <CartesianGrid strokeDasharray="3 3" />
+
+                  <XAxis
+                    dataKey="questionariId"
+                    tickFormatter={(id) => `Q${id}`}
+                  />
+
+                  <YAxis domain={[0, 100]} />
+
+                  <Tooltip />
+
+                  <Line
+                    type="monotone"
+                    dataKey="percentatgePuntuacio"
+                    name="Puntuació (%)"
+                    stroke="#6d28d9"
+                    strokeWidth={3}
+                  />
+                </LineChart>
+              </ResponsiveContainer>
+            ) : (
+              <p>Encara no hi ha resultats per mostrar.</p>
+            )}
+          </div>
+
+          <h2>Conceptes que requereixen més reforç</h2>
+
+          <p>
+            Temes amb més respostes incorrectes.
+          </p>
+
+          <div className="chart-container">
+            {temesReforc.length > 0 ? (
+              <ResponsiveContainer width="100%" height={320}>
+                <BarChart
+                  data={temesReforc}
+                  layout="vertical"
+                  margin={{ left: 45, right: 20 }}
+                >
+                  <CartesianGrid strokeDasharray="3 3" />
+
+                  <XAxis
+                    type="number"
+                    allowDecimals={false}
+                  />
+
+                  <YAxis
+                    type="category"
+                    dataKey="tema"
+                    width={150}
+                  />
+
+                  <Tooltip />
+
+                  <Bar
+                    dataKey="errors"
+                    name="Errors"
+                    fill="#8b5cf6"
+                    radius={[0, 6, 6, 0]}
+                  />
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <p>Encara no hi ha errors registrats.</p>
+            )}
+          </div>
+
+          <button
+            className="primary-button"
+            onClick={() => setPantalla("menu")}
+          >
+            ← Tornar
+          </button>
+
+        </section>
+      </main>
+    </div>
+  );
+}
+
 if (pantalla === "menu") {
   return (
     <div className="app">
+
+      <header className="topbar">
+        <a
+          className="logo"
+          href="/"
+          aria-label="StudyFlow inici"
+        >
+          <span className="logo-icon">S</span>
+          <span>StudyFlow</span>
+        </a>
+
+        <span className="header-label">
+          El teu espai d’estudi
+        </span>
+
+        <div>
+          <span>Hola, {usuari.nom}</span>
+
+          <button
+            type="button"
+            onClick={tancarSessio}
+          >
+            Tancar sessió
+          </button>
+        </div>
+      </header>
+
       <main className="main-content">
         <section className="study-card">
           <h1>Material preparat</h1>
@@ -453,11 +745,45 @@ if (pantalla === "menu") {
           <button
             className="primary-button"
             onClick={async () => {
-              await carregarPreguntes();
-              setPantalla("preguntes");
+              await carregarQuestionaris();
+              setQuestionariSeleccionat(null);
+              setPantalla("questionaris");
             }}
           >
             📝 Qüestionaris
+          </button>
+
+          <button
+            className="primary-button"
+            onClick={async () => {
+              try {
+                const resposta = await apiFetch("/api/estadistiques");
+
+                if (!resposta.ok) {
+                  throw new Error("Error carregant estadístiques");
+                }
+
+                const dades = await resposta.json();
+
+                setEstadistiques(dades.resumGeneral);
+                setEvolucio(
+                  dades.evolucio.map((item: any) => ({
+                    ...item,
+                    percentatgePuntuacio: Number(item.percentatgePuntuacio),
+                  }))
+                );
+
+                setTemesReforc(dades.temesReforc);
+
+                setPantalla("estadistiques");
+
+              } catch (error) {
+                console.error(error);
+                setMissatge("No s'han pogut carregar les estadístiques.");
+              }
+            }}
+          >
+            📊 El meu progrés
           </button>
 
         </section>
@@ -502,37 +828,46 @@ if (
     (p) => p.id === preguntaSeleccionada
   );
 
-  async function comprovarResposta(
-      resposta: string
-    ) {
+  async function comprovarResposta(resposta: string) {
+    if (!pregunta || respostaBloquejada || carregant) {
+      return;
+    }
 
-      const correcta =
-        resposta.trim().toUpperCase() ===
-        pregunta?.resposta_correcta?.toUpperCase();
+    setCarregant(true);
 
-      await guardarResposta(
-        pregunta.id,
-        resposta,
-        correcta,
-      );
+    try {
+      const respostaServidor = await apiFetch("/api/resposta", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          preguntaId: pregunta.id,
+          respostaUsuari: resposta,
+        }),
+      });
 
-      setRespostaSeleccionada(
-        resposta
-      );
+      const dades = await respostaServidor.json();
 
-      if (correcta) {
+      if (!respostaServidor.ok) {
         setResultatResposta(
-          "Resposta correcta"
+          dades.error || "Error corregint la resposta"
         );
-      } else {
-        setResultatResposta(
-          `Resposta incorrecta. Resposta correcta: ${pregunta?.resposta_correcta}`
-        );
+        return;
       }
 
+      setRespostaSeleccionada(resposta);
+      setResultatResposta(dades.feedback);
       setRespostaBloquejada(true);
 
+    } catch (error) {
+      console.error(error);
+      setResultatResposta("Error de connexió amb el servidor");
+
+    } finally {
+      setCarregant(false);
     }
+  }
 
 
   return (
@@ -649,52 +984,53 @@ if (
                 }
                 className="primary-button"
                 onClick={async () => {
+                  if (!pregunta || respostaBloquejada || carregant) {
+                    return;
+                  }
+
+                  if (!respostaUsuari.trim()) {
+                    setResultatResposta("Escriu una resposta abans de continuar.");
+                    return;
+                  }
 
                   setCarregant(true);
 
                   try {
+                    const resposta = await apiFetch("/api/resposta", {
+                      method: "POST",
+                      headers: {
+                        "Content-Type": "application/json",
+                      },
+                      body: JSON.stringify({
+                        preguntaId: pregunta.id,
+                        respostaUsuari,
+                      }),
+                    });
 
-                    const resposta = await apiFetch(
-                      "/api/corregir-oberta",
-                      {
-                        method: "POST",
-                        headers: {
-                          "Content-Type": "application/json",
-                        },
-                        body: JSON.stringify({
-                          preguntaId: pregunta.id,
-                          respostaUsuari,
-                        }),
-                      }
-                    );
+                    const dades = await resposta.json();
 
-                    const correccio =
-                      await resposta.json();
+                    if (!resposta.ok) {
+                      setResultatResposta(
+                        dades.error || "Error corregint la resposta"
+                      );
+                      return;
+                    }
 
-                    await guardarResposta(
-                      pregunta.id,
-                      respostaUsuari,
-                      correccio.correcta,
-                      correccio.puntuacio,
-                      correccio.feedback
-                    );
-
-                    setRespostaSeleccionada(
-                      respostaUsuari
-                    );
+                    setRespostaSeleccionada(respostaUsuari);
 
                     setResultatResposta(
-                      `Puntuació: ${correccio.puntuacio}/10\n\n${correccio.feedback}`
+                      `Puntuació: ${dades.puntuacio}/10\n\n${dades.feedback}`
                     );
 
                     setRespostaBloquejada(true);
 
+                  } catch (error) {
+                    console.error(error);
+                    setResultatResposta("Error de connexió amb el servidor");
+
                   } finally {
-
                     setCarregant(false);
-
                   }
-
                 }}
               >
 
@@ -732,10 +1068,100 @@ if (
   );
 }
 
+if (pantalla === "questionaris") {
+  return (
+    <div className="app">
+      <main className="main-content">
+        <section className="study-card">
+          <h1>Els meus qüestionaris</h1>
+
+          <p>
+            Selecciona un qüestionari per consultar-ne les preguntes.
+          </p>
+
+          {questionaris.length === 0 && (
+            <p>Encara no tens qüestionaris guardats.</p>
+          )}
+
+          {questionaris.map((questionari) => (
+            <button
+              key={questionari.id}
+              className="primary-button"
+              onClick={async () => {
+                setMaterialId(questionari.material_id);
+                setQuestionariSeleccionat(questionari.id);
+
+                const resposta = await apiFetch(
+                  `/api/preguntes/${questionari.material_id}`
+                );
+
+                if (!resposta.ok) {
+                  setMissatge("Error carregant preguntes.");
+                  return;
+                }
+
+                const dades = await resposta.json();
+                setPreguntes(dades);
+                setPantalla("preguntes");
+              }}
+            >
+              <strong>
+              {questionari.adaptat
+                  ? "Qüestionari adaptat"
+                  : "Qüestionari inicial"}
+                {" "}#{questionari.id}
+              </strong>
+
+              <p>
+                Material: {questionari.titol_material}
+              </p>
+
+              <span>
+                {questionari.total_preguntes} preguntes
+              </span>
+            </button>
+          ))}
+
+          <button
+            className="primary-button"
+            onClick={() => setPantalla("menu")}
+          >
+            ← Tornar
+          </button>
+        </section>
+      </main>
+    </div>
+  );
+}
 
 if (pantalla === "preguntes") {
   return (
     <div className="app">
+      <header className="topbar">
+        <a
+          className="logo"
+          href="/"
+          aria-label="StudyFlow inici"
+        >
+          <span className="logo-icon">S</span>
+          <span>StudyFlow</span>
+        </a>
+
+        <span className="header-label">
+          El teu espai d’estudi
+        </span>
+
+        <div>
+          <span>Hola, {usuari.nom}</span>
+
+          <button
+            type="button"
+            onClick={tancarSessio}
+          >
+            Tancar sessió
+          </button>
+        </div>
+      </header>
       <main className="main-content">
         <section className="study-card">
           <h1>Qüestionaris</h1>
@@ -766,7 +1192,7 @@ if (pantalla === "preguntes") {
 
           <button
             className="primary-button"
-            onClick={() => setPantalla("menu")}
+            onClick={() => setPantalla("questionaris")}
           >
             ← Tornar
           </button>
@@ -774,7 +1200,12 @@ if (pantalla === "preguntes") {
           <br />
           <br />
 
-          {preguntes.map((pregunta) => (
+          {preguntes
+          .filter(
+            (pregunta) =>
+              pregunta.questionari_id === questionariSeleccionat
+          )
+          .map((pregunta) => (
             <button
               key={pregunta.id}
               className="primary-button"
@@ -819,7 +1250,7 @@ if (pantalla === "preguntes") {
                 else {
 
                   setResultatResposta(
-                    `Resposta incorrecta. Resposta correcta: ${pregunta.resposta_correcta}`
+                    `Resposta incorrecta. Resposta correcta: ${respostaGuardada.resposta_correcta}`
                   );
 
                 }
@@ -857,6 +1288,31 @@ if (pantalla === "preguntes") {
 if (pantalla === "resums") {
   return (
     <div className="app">
+      <header className="topbar">
+        <a
+          className="logo"
+          href="/"
+          aria-label="StudyFlow inici"
+        >
+          <span className="logo-icon">S</span>
+          <span>StudyFlow</span>
+        </a>
+
+        <span className="header-label">
+          El teu espai d’estudi
+        </span>
+
+        <div>
+          <span>Hola, {usuari.nom}</span>
+
+          <button
+            type="button"
+            onClick={tancarSessio}
+          >
+            Tancar sessió
+          </button>
+        </div>
+      </header>
       <main className="main-content">
         <section className="study-card">
           <h1>Resums</h1>
@@ -871,17 +1327,130 @@ if (pantalla === "resums") {
           <br />
           <br />
 
-          {resums.map((resum) => (
-            <button
-              key={resum.id}
-              className="primary-button"
-              onClick={() => {
-                setResumSeleccionat(resum.id);
-                setPantalla("resum-detail");
-              }}
+          {resumPerEliminar && (
+            <div className="delete-confirmation" role="alertdialog"
+              aria-labelledby="delete-title"
+              aria-describedby="delete-description"
+              aria-modal="true"
             >
-              {resum.titol}
-            </button>
+              <h2 id="delete-title">Eliminar material d'estudi?</h2>
+
+              <p id="delete-description">
+                Vols eliminar "{resumPerEliminar.titol}"?
+                També s'eliminaran tots els qüestionaris inicials
+                i adaptats, les preguntes, les respostes i els
+                resultats associats.
+                Aquesta acció no es pot desfer.
+              </p>
+
+              {errorEliminacio && (
+                <p className="feedback" role="alert">
+                  {errorEliminacio}
+                </p>
+              )}
+
+              <button
+                type="button"
+                disabled={eliminant}
+                onClick={() => setResumPerEliminar(null)}
+              >
+                Cancel·lar
+              </button>
+
+              <button
+                type="button"
+                className="delete-button"
+                disabled={eliminant}
+                onClick={eliminarResum}
+              >
+                {eliminant ? "Eliminant..." : "Sí, eliminar-ho tot"}
+              </button>
+            </div>
+          )}
+
+          {resums.map((resum) => (
+            <div key={resum.id} className="resum-item">
+
+              {resumEditant === resum.id ? (
+                <>
+                  <input
+                    type="text"
+                    value={titolEditat}
+                    maxLength={255}
+                    onChange={(e) => setTitolEditat(e.target.value)}
+                    placeholder="Nom del material"
+                  />
+
+                  <button
+                    className="primary-button"
+                    disabled={guardantTitol || !titolEditat.trim()}
+                    onClick={async () => {
+                      setGuardantTitol(true);
+
+                      try {
+                        const correcte = await canviarTitolResum(
+                          resum.id,
+                          titolEditat
+                        );
+
+                        if (correcte) {
+                          setResumEditant(null);
+                        }
+                      } finally {
+                        setGuardantTitol(false);
+                      }
+                    }}
+                  >
+                    {guardantTitol ? "Guardant..." : "Guardar"}
+                  </button>
+
+                  <button
+                    type="button"
+                    disabled={guardantTitol}
+                    onClick={() => setResumEditant(null)}
+                  >
+                    Cancel·lar
+                  </button>
+                </>
+              ) : (
+                <>
+                  <button
+                    className="primary-button"
+                    onClick={() => {
+                      setResumSeleccionat(resum.id);
+                      setPantalla("resum-detail");
+                    }}
+                  >
+                    {resum.titol}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setResumEditant(resum.id);
+                      setTitolEditat(resum.titol);
+                    }}
+                  >
+                    ✎ Canviar nom
+                  </button>
+                  
+                  <button
+                    type="button"
+                    className="delete-button"
+                    onClick={() => {
+                      setResumPerEliminar({
+                        id: resum.id,
+                        titol: resum.titol,
+                      });
+                      setErrorEliminacio("");
+                    }}
+                  >
+                    Eliminar
+                  </button>
+
+                </>
+              )}
+            </div>
           ))}
         </section>
       </main>
@@ -976,6 +1545,16 @@ if (pantalla === "resums") {
             disabled={carregant}
           >
             Preparar el material <span aria-hidden="true">→</span>
+          </button>
+
+          <button
+            className="primary-button"
+            onClick={async () => {
+              await carregarResums();
+              setPantalla("menu");
+            }}
+          >
+            📚 El meu material
           </button>
 
           {missatge && (
