@@ -24,9 +24,20 @@ if (!process.env.SESSION_SECRET) {
 
 const app = express();
 
+const esProduccio = process.env.NODE_ENV === "production";
+
+if (esProduccio) {
+  app.set("trust proxy", 1);
+}
+
+const origensPermesos = [
+  "http://localhost:5173",
+  process.env.FRONTEND_URL,
+].filter((url): url is string => Boolean(url));
+
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: origensPermesos,
     credentials: true,
   }),
 );
@@ -44,8 +55,8 @@ app.use(
     saveUninitialized: false,
     cookie: {
       httpOnly: true,
-      secure: false,
-      sameSite: "lax",
+      secure: esProduccio,
+      sameSite: esProduccio ? "none" : "lax",
       maxAge: 24 * 60 * 60 * 1000,
     },
   }),
@@ -1312,8 +1323,8 @@ app.get("/api/estadistiques", async (req, res) => {
   }
 });
 
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
-app.listen(PORT, () => {
-  console.log(`Servidor executant-se a http://localhost:${PORT}`);
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`Servidor executant-se al port ${PORT}`);
 });
