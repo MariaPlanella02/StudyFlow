@@ -395,23 +395,6 @@ async function canviarTitolResum(
   }
 }
 
-
-async function carregarPreguntes() {
-  try {
-
-    if (!materialId) return;
-
-    const resposta = await apiFetch(`/api/preguntes/${materialId}`);
-
-    const dades = await resposta.json();
-
-    setPreguntes(dades);
-
-  } catch (error) {
-    console.error(error);
-  }
-}
-
 async function guardarContingutResum() {
   if (resumSeleccionat === null) return;
 
