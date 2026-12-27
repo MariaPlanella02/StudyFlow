@@ -407,24 +407,92 @@ app.get("/api/resums", async (req, res) => {
     const resultat = await pool.query(
       `
       SELECT
-        id,
-        titol,
-        resum,
-        data_creacio
-      FROM material_estudi
-      WHERE usuari_id = $1
-        AND resum IS NOT NULL
-      ORDER BY data_creacio DESC
+        m.id,
+        m.titol,
+        m.resum,
+        m.data_creacio,
+        COALESCE(
+          (
+            SELECT json_agg(t.nom ORDER BY t.id)
+            FROM tema t
+            WHERE t.material_id = m.id
+          ),
+          '[]'::json
+        ) AS temes
+      FROM material_estudi m
+      WHERE m.usuari_id = $1
+        AND m.resum IS NOT NULL
+      ORDER BY m.data_creacio DESC
       `,
       [usuariId],
     );
 
     return res.json(resultat.rows);
   } catch (error) {
-    console.error(error);
+    console.error("Error carregant resums:", error);
 
     return res.status(500).json({
       error: "Error carregant resums",
+    });
+  }
+});
+
+// Modificar el contenido de un resumen
+app.patch("/api/resums/:id/contingut", async (req, res) => {
+  const usuariId = req.session.usuariId;
+  const resumId = Number(req.params.id);
+  const { contingut } = req.body;
+
+  if (!usuariId) {
+    return res.status(401).json({
+      error: "Cal iniciar sessió",
+    });
+  }
+
+  if (!Number.isInteger(resumId) || resumId <= 0) {
+    return res.status(400).json({
+      error: "Identificador de resum no vàlid",
+    });
+  }
+
+  if (
+    typeof contingut !== "string" ||
+    !contingut.trim() ||
+    contingut.length > 100000
+  ) {
+    return res.status(400).json({
+      error: "El contingut del resum no és vàlid",
+    });
+  }
+
+  try {
+    const resultat = await pool.query(
+      `
+      UPDATE material_estudi
+      SET resum = $1
+      WHERE id = $2
+        AND usuari_id = $3
+        AND resum IS NOT NULL
+      RETURNING id, titol, resum
+      `,
+      [contingut, resumId, usuariId],
+    );
+
+    if (resultat.rows.length === 0) {
+      return res.status(404).json({
+        error: "Resum no trobat",
+      });
+    }
+
+    return res.json({
+      missatge: "Resum actualitzat correctament",
+      resum: resultat.rows[0],
+    });
+  } catch (error) {
+    console.error("Error actualitzant el resum:", error);
+
+    return res.status(500).json({
+      error: "No s'ha pogut actualitzar el resum",
     });
   }
 });
@@ -876,6 +944,51 @@ app.post("/api/questionari-adaptat/:materialId", async (req, res) => {
 
     const material = materialResult.rows[0].contingut;
 
+    // Comprovar que el qüestionari inicial està completat
+    const progresResult = await pool.query(
+      `
+      SELECT
+        COUNT(DISTINCT p.id)::int AS total,
+        COUNT(DISTINCT r.pregunta_id)::int AS completades
+      FROM pregunta p
+      INNER JOIN questionari q
+        ON q.id = p.questionari_id
+      LEFT JOIN resposta r
+        ON r.pregunta_id = p.id
+      AND r.usuari_id = $2
+      WHERE q.material_id = $1
+        AND q.adaptat = false
+      `,
+      [materialId, usuariId],
+    );
+
+    const { total, completades } = progresResult.rows[0];
+
+    if (total !== 5 || completades !== total) {
+      return res.status(400).json({
+        error: `Cal completar les 5 preguntes inicials. Progrés: ${completades}/${total}`,
+      });
+    }
+
+    // Comprovar si ja existeix un qüestionari adaptat
+    const adaptatResult = await pool.query(
+      `
+      SELECT id
+      FROM questionari
+      WHERE material_id = $1
+        AND adaptat = true
+      LIMIT 1
+      `,
+      [materialId],
+    );
+
+    if (adaptatResult.rows.length > 0) {
+      return res.status(409).json({
+        error: "Ja existeix un qüestionari adaptat per a aquest material",
+        questionariId: adaptatResult.rows[0].id,
+      });
+    }
+
     const analisiResult = await pool.query(
       `
       SELECT
@@ -908,13 +1021,6 @@ app.post("/api/questionari-adaptat/:materialId", async (req, res) => {
     );
 
     const temesDebils = analisiResult.rows.map((fila) => fila.tema);
-
-    if (temesDebils.length === 0) {
-      return res.status(400).json({
-        error:
-          "No hi ha suficients respostes per generar un qüestionari adaptat",
-      });
-    }
 
     const quiz = await generarQuestionariAdaptat(material, temesDebils);
 

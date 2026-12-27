@@ -109,6 +109,16 @@ function App() {
   const [evolucio, setEvolucio] = useState<Evolucio[]>([]);
   const [temesReforc, setTemesReforc] = useState<TemaReforc[]>([]);
 
+  const [editantContingut, setEditantContingut] = useState(false);
+
+  const [contingutEditat, setContingutEditat] = useState("");
+
+  const [preguntesCompletades, setPreguntesCompletades] =
+    useState<number[]>([]);
+
+  const [generantAdaptat, setGenerantAdaptat] = useState(false);
+  const [errorAdaptat, setErrorAdaptat] = useState("");
+
 
   useEffect(() => {
     let actiu = true;
@@ -302,6 +312,9 @@ async function handleSubmit() {
         id: dades.dades.id,
         titol: `Resum ${dades.dades.id}`,
         contingut: dades.resum,
+        temes: Array.isArray(dades.temes?.temes)
+          ? dades.temes.temes
+          : [],
       },
     ]);
 
@@ -332,6 +345,7 @@ async function carregarResums() {
         id: resum.id,
         titol: resum.titol || `Resum ${resum.id}`,
         contingut: resum.resum,
+        temes: Array.isArray(resum.temes) ? resum.temes : [],
       }))
     );
   } catch (error) {
@@ -339,7 +353,6 @@ async function carregarResums() {
     setMissatge("No s'han pogut carregar els resums.");
   }
 }
-
 async function canviarTitolResum(
   materialId: number,
   titolNou: string
@@ -396,6 +409,49 @@ async function carregarPreguntes() {
 
   } catch (error) {
     console.error(error);
+  }
+}
+
+async function guardarContingutResum() {
+  if (resumSeleccionat === null) return;
+
+  try {
+    const resposta = await apiFetch(
+      `/api/resums/${resumSeleccionat}/contingut`,
+      {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          contingut: contingutEditat,
+        }),
+      }
+    );
+
+    const dades = await resposta.json();
+
+    if (!resposta.ok) {
+      throw new Error(
+        dades.error || "No s'ha pogut guardar el resum"
+      );
+    }
+
+    setResums((anteriors) =>
+      anteriors.map((resum) =>
+        resum.id === resumSeleccionat
+          ? { ...resum, contingut: dades.resum.resum }
+          : resum
+      )
+    );
+
+    setEditantContingut(false);
+  } catch (error) {
+    alert(
+      error instanceof Error
+        ? error.message
+        : "Error guardant el resum"
+    );
   }
 }
 
@@ -567,6 +623,35 @@ if (comprovantSessio) {
     );
   }
 
+  async function carregarProgresPreguntes(
+    llistaPreguntes: any[],
+    questionariId: number
+  ) {
+    const preguntesDelQuestionari = llistaPreguntes.filter(
+      (pregunta) => pregunta.questionari_id === questionariId
+    );
+
+    const resultats = await Promise.all(
+      preguntesDelQuestionari.map(async (pregunta) => {
+        const resposta = await apiFetch(
+          `/api/resposta/${pregunta.id}`
+        );
+
+        if (!resposta.ok) {
+          throw new Error("Error carregant el progrés");
+        }
+
+        const dades = await resposta.json();
+
+        return dades ? pregunta.id : null;
+      })
+    );
+
+    setPreguntesCompletades(
+      resultats.filter((id): id is number => id !== null)
+    );
+  }
+
 if (pantalla === "estadistiques") {
   return (
     <div className="app">
@@ -681,10 +766,12 @@ if (pantalla === "estadistiques") {
           </div>
 
           <button
-            className="primary-button"
+            className="primary-button tornar-button"
             onClick={() => setPantalla("menu")}
+            aria-label="Tornar al menú"
           >
-            ← Tornar
+            <span aria-hidden="true">↩</span>
+            Tornar
           </button>
 
         </section>
@@ -806,13 +893,85 @@ if (
         <section className="study-card">
           <h1>{resum?.titol}</h1>
 
-          <p>{resum?.contingut}</p>
+          {editantContingut ? (
+            <>
+              <textarea
+                className="resum-editor"
+                value={contingutEditat}
+                onChange={(e) =>
+                  setContingutEditat(e.target.value)
+                }
+                aria-label="Contingut del resum"
+              />
+
+              <div className="resum-editor-actions">
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={guardarContingutResum}
+                >
+                  💾 Desar canvis
+                </button>
+
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={() => {
+                    setEditantContingut(false);
+                  }}
+                >
+                  Cancel·lar
+                </button>
+              </div>
+            </>
+          ) : (
+            <>
+              <p className="resum-contingut">
+                {resum?.contingut}
+              </p>
+
+              <div className="resum-temes">
+                <h2>Temes identificats</h2>
+
+                {resum?.temes && resum.temes.length > 0 ? (
+                  <div className="resum-temes-list">
+                    {resum.temes.map((tema: string, index: number) => (
+                      <span
+                        key={`${tema}-${index}`}
+                        className="resum-tema"
+                      >
+                        {tema}
+                      </span>
+                    ))}
+                  </div>
+                ) : (
+                  <p>No hi ha temes identificats per a aquest resum.</p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                className="primary-button"
+                onClick={() => {
+                  setContingutEditat(resum?.contingut ?? "");
+                  setEditantContingut(true);
+                }}
+              >
+                ✏️ Editar resum
+              </button>
+            </>
+          )}
 
           <button
-            className="primary-button"
-            onClick={() => setPantalla("resums")}
+            className="primary-button tornar-button"
+            onClick={() => {
+              setEditantContingut(false);
+              setPantalla("resums");
+            }}
+            aria-label="Tornar als resums"
           >
-            ← Tornar
+            <span aria-hidden="true">↩</span>
+            Tornar
           </button>
         </section>
       </main>
@@ -859,6 +1018,12 @@ if (
       setRespostaSeleccionada(resposta);
       setResultatResposta(dades.feedback);
       setRespostaBloquejada(true);
+
+      setPreguntesCompletades((anteriors) =>
+        anteriors.includes(pregunta.id)
+          ? anteriors
+          : [...anteriors, pregunta.id]
+      );
 
     } catch (error) {
       console.error(error);
@@ -1024,6 +1189,12 @@ if (
 
                     setRespostaBloquejada(true);
 
+                    setPreguntesCompletades((anteriors) =>
+                      anteriors.includes(pregunta.id)
+                        ? anteriors
+                        : [...anteriors, pregunta.id]
+                    );
+
                   } catch (error) {
                     console.error(error);
                     setResultatResposta("Error de connexió amb el servidor");
@@ -1053,14 +1224,16 @@ if (
             </p>
           )}
 
+
           <button
-            className="primary-button"
-            onClick={() =>
-              setPantalla("preguntes")
-            }
+            className="primary-button tornar-button"
+            onClick={() => setPantalla("preguntes")}
+            aria-label="Tornar a les preguntes"
           >
-            ← Tornar
+            <span aria-hidden="true">↩</span>
+            Tornar
           </button>
+
 
         </section>
       </main>
@@ -1101,7 +1274,16 @@ if (pantalla === "questionaris") {
                 }
 
                 const dades = await resposta.json();
+
                 setPreguntes(dades);
+                setPreguntesCompletades([]);
+
+                try {
+                  await carregarProgresPreguntes(dades, questionari.id);
+                } catch (error) {
+                  console.error("Error carregant el progrés:", error);
+                }
+
                 setPantalla("preguntes");
               }}
             >
@@ -1123,11 +1305,14 @@ if (pantalla === "questionaris") {
           ))}
 
           <button
-            className="primary-button"
+            className="primary-button tornar-button"
             onClick={() => setPantalla("menu")}
+            aria-label="Tornar al menú"
           >
-            ← Tornar
+            <span aria-hidden="true">↩</span>
+            Tornar
           </button>
+
         </section>
       </main>
     </div>
@@ -1135,6 +1320,40 @@ if (pantalla === "questionaris") {
 }
 
 if (pantalla === "preguntes") {
+
+  const preguntesActuals = preguntes.filter(
+    (pregunta) =>
+      pregunta.questionari_id === questionariSeleccionat
+  );
+
+  const totalPreguntes = preguntesActuals.length;
+
+  const totalCompletades = preguntesActuals.filter(
+    (pregunta) => preguntesCompletades.includes(pregunta.id)
+  ).length;
+
+  const percentatgeProgres =
+    totalPreguntes > 0
+      ? (totalCompletades / totalPreguntes) * 100
+      : 0;
+
+  const questionariActual = questionaris.find(
+    (q) => q.id === questionariSeleccionat
+  );
+
+  const esQuestionariInicial =
+    questionariActual?.adaptat === false;
+
+  const questionariComplet =
+    totalPreguntes === 5 &&
+    totalCompletades === 5;
+
+  const adaptatCreat = questionaris.some(
+    (q) =>
+      q.material_id === materialId &&
+      q.adaptat === true
+  );
+
   return (
     <div className="app">
       <header className="topbar">
@@ -1166,39 +1385,42 @@ if (pantalla === "preguntes") {
         <section className="study-card">
           <h1>Qüestionaris</h1>
 
+          <div className="questionari-progress">
+            <div className="questionari-progress-info">
+              <strong>Progrés del qüestionari</strong>
+
+              <span>
+                {totalCompletades} de {totalPreguntes} preguntes completades
+              </span>
+            </div>
+
+            <div
+              className="questionari-progress-track"
+              role="progressbar"
+              aria-label="Progrés del qüestionari"
+              aria-valuemin={0}
+              aria-valuemax={totalPreguntes}
+              aria-valuenow={totalCompletades}
+            >
+              <div
+                className="questionari-progress-fill"
+                style={{ width: `${percentatgeProgres}%` }}
+              />
+            </div>
+
+            <p className="questionari-progress-pending">
+              {totalPreguntes - totalCompletades} preguntes pendents
+            </p>
+          </div>
+
           <button
-            className="primary-button"
-            onClick={async () => {
-
-              const resposta = await apiFetch(
-                `/api/questionari-adaptat/${materialId}`,
-                {
-                  method: "POST",
-                }
-              );
-
-              const dades =
-                await resposta.json();
-
-              console.log(dades);
-
-              await carregarPreguntes();
-
-            }}
-          >
-            Provar qüestionari adaptat
-          </button>
-
-
-          <button
-            className="primary-button"
+            className="primary-button tornar-button"
             onClick={() => setPantalla("questionaris")}
+            aria-label="Tornar als qüestionaris"
           >
-            ← Tornar
+            <span aria-hidden="true">↩</span>
+            Tornar
           </button>
-
-          <br />
-          <br />
 
           {preguntes
           .filter(
@@ -1208,7 +1430,11 @@ if (pantalla === "preguntes") {
           .map((pregunta) => (
             <button
               key={pregunta.id}
-              className="primary-button"
+              className={`primary-button pregunta-list-button ${
+                preguntesCompletades.includes(pregunta.id)
+                  ? "pregunta-completada"
+                  : "pregunta-pendent"
+              }`}
               onClick={async () => {
 
                 const respostaGuardada =
@@ -1276,9 +1502,111 @@ if (pantalla === "preguntes") {
 
               }}
             >
-              {pregunta.pregunta}
+              <span className="pregunta-list-text">
+                {pregunta.pregunta}
+              </span>
+
+              <span
+                className={`pregunta-estat ${
+                  preguntesCompletades.includes(pregunta.id)
+                    ? "estat-completada"
+                    : "estat-pendent"
+                }`}
+              >
+                {preguntesCompletades.includes(pregunta.id)
+                  ? "✓ Completada"
+                  : "Pendent"}
+              </span>
             </button>
           ))}
+
+          {esQuestionariInicial && (
+            <div className="adaptat-section">
+              <button
+                type="button"
+                className={`primary-button adaptat-button ${
+                  adaptatCreat ? "adaptat-creat" : ""
+                }`}
+                disabled={
+                  !questionariComplet ||
+                  adaptatCreat ||
+                  generantAdaptat
+                }
+                onClick={async () => {
+                  if (
+                    !questionariComplet ||
+                    adaptatCreat ||
+                    generantAdaptat ||
+                    materialId === null
+                  ) {
+                    return;
+                  }
+
+                  setGenerantAdaptat(true);
+                  setErrorAdaptat("");
+
+                  try {
+                    const resposta = await apiFetch(
+                      `/api/questionari-adaptat/${materialId}`,
+                      {
+                        method: "POST",
+                      }
+                    );
+
+                    const dades = await resposta.json();
+
+                    if (!resposta.ok) {
+                      throw new Error(
+                        dades.error ||
+                          "No s'ha pogut generar el qüestionari adaptat"
+                      );
+                    }
+
+                    // Recuperar els qüestionaris guardats a PostgreSQL
+                    await carregarQuestionaris();
+
+                  } catch (error) {
+                    setErrorAdaptat(
+                      error instanceof Error
+                        ? error.message
+                        : "Error generant el qüestionari adaptat"
+                    );
+                  } finally {
+                    setGenerantAdaptat(false);
+                  }
+                }}
+              >
+                {adaptatCreat
+                  ? "✓ Qüestionari adaptat creat"
+                  : generantAdaptat
+                    ? "Generant qüestionari..."
+                    : questionariComplet
+                      ? "Generar qüestionari adaptat"
+                      : `Completa les preguntes (${totalCompletades}/5)`}
+              </button>
+
+              {!questionariComplet && !adaptatCreat && (
+                <p className="adaptat-help">
+                  Respon les 5 preguntes del qüestionari inicial
+                  per desbloquejar el qüestionari adaptat.
+                </p>
+              )}
+
+              {adaptatCreat && (
+                <p className="adaptat-success">
+                  El qüestionari adaptat ja està disponible
+                  a la llista de qüestionaris.
+                </p>
+              )}
+
+              {errorAdaptat && (
+                <p className="feedback" role="alert">
+                  {errorAdaptat}
+                </p>
+              )}
+            </div>
+          )}
+
         </section>
       </main>
     </div>
@@ -1318,53 +1646,62 @@ if (pantalla === "resums") {
           <h1>Resums</h1>
 
           <button
-            className="primary-button"
+            className="primary-button tornar-button"
             onClick={() => setPantalla("menu")}
+            aria-label="Tornar al menú"
           >
-            ← Tornar
+            <span aria-hidden="true">↩</span>
+            Tornar
           </button>
 
           <br />
           <br />
 
           {resumPerEliminar && (
-            <div className="delete-confirmation" role="alertdialog"
-              aria-labelledby="delete-title"
-              aria-describedby="delete-description"
-              aria-modal="true"
-            >
-              <h2 id="delete-title">Eliminar material d'estudi?</h2>
+            <div className="delete-overlay">
+              <div
+                className="delete-modal"
+                role="alertdialog"
+                aria-modal="true"
+                aria-labelledby="delete-title"
+                aria-describedby="delete-description"
+              >
+                <h2 id="delete-title">Eliminar material d'estudi?</h2>
 
-              <p id="delete-description">
-                Vols eliminar "{resumPerEliminar.titol}"?
-                També s'eliminaran tots els qüestionaris inicials
-                i adaptats, les preguntes, les respostes i els
-                resultats associats.
-                Aquesta acció no es pot desfer.
-              </p>
-
-              {errorEliminacio && (
-                <p className="feedback" role="alert">
-                  {errorEliminacio}
+                <p id="delete-description">
+                  Vols eliminar "{resumPerEliminar.titol}"?
+                  També s'eliminaran tots els qüestionaris inicials
+                  i adaptats, les preguntes, les respostes i els
+                  resultats associats.
+                  Aquesta acció no es pot desfer.
                 </p>
-              )}
 
-              <button
-                type="button"
-                disabled={eliminant}
-                onClick={() => setResumPerEliminar(null)}
-              >
-                Cancel·lar
-              </button>
+                {errorEliminacio && (
+                  <p className="feedback" role="alert">
+                    {errorEliminacio}
+                  </p>
+                )}
 
-              <button
-                type="button"
-                className="delete-button"
-                disabled={eliminant}
-                onClick={eliminarResum}
-              >
-                {eliminant ? "Eliminant..." : "Sí, eliminar-ho tot"}
-              </button>
+                <div className="delete-modal-actions">
+                  <button
+                    type="button"
+                    className="delete-cancel-button"
+                    disabled={eliminant}
+                    onClick={() => setResumPerEliminar(null)}
+                  >
+                    Cancel·lar
+                  </button>
+
+                  <button
+                    type="button"
+                    className="delete-confirm-button"
+                    disabled={eliminant}
+                    onClick={eliminarResum}
+                  >
+                    {eliminant ? "Eliminant..." : "Sí, eliminar-ho tot"}
+                  </button>
+                </div>
+              </div>
             </div>
           )}
 
@@ -1372,17 +1709,28 @@ if (pantalla === "resums") {
             <div key={resum.id} className="resum-item">
 
               {resumEditant === resum.id ? (
-                <>
+                <div className="resum-row">
                   <input
                     type="text"
+                    className="primary-button resum-title-input"
                     value={titolEditat}
                     maxLength={255}
                     onChange={(e) => setTitolEditat(e.target.value)}
                     placeholder="Nom del material"
+                    aria-label="Editar nom del resum"
+                    autoFocus
+                    onKeyDown={async (e) => {
+                      if (e.key === "Escape") {
+                        setResumEditant(null);
+                      }
+                    }}
                   />
 
                   <button
-                    className="primary-button"
+                    type="button"
+                    className="resum-icon-button resum-save-button"
+                    title="Guardar"
+                    aria-label="Guardar nom del resum"
                     disabled={guardantTitol || !titolEditat.trim()}
                     onClick={async () => {
                       setGuardantTitol(true);
@@ -1401,21 +1749,25 @@ if (pantalla === "resums") {
                       }
                     }}
                   >
-                    {guardantTitol ? "Guardant..." : "Guardar"}
+                    ✓
                   </button>
 
                   <button
                     type="button"
+                    className="resum-icon-button resum-cancel-button"
+                    title="Cancel·lar"
+                    aria-label="Cancel·lar edició"
                     disabled={guardantTitol}
                     onClick={() => setResumEditant(null)}
                   >
-                    Cancel·lar
+                    ✕
                   </button>
-                </>
+                </div>
               ) : (
-                <>
+                <div className="resum-row">
                   <button
-                    className="primary-button"
+                    type="button"
+                    className="primary-button resum-title-button"
                     onClick={() => {
                       setResumSeleccionat(resum.id);
                       setPantalla("resum-detail");
@@ -1426,17 +1778,22 @@ if (pantalla === "resums") {
 
                   <button
                     type="button"
+                    className="resum-icon-button"
+                    title="Canviar nom"
+                    aria-label={`Canviar nom de ${resum.titol}`}
                     onClick={() => {
                       setResumEditant(resum.id);
                       setTitolEditat(resum.titol);
                     }}
                   >
-                    ✎ Canviar nom
+                    ✏️
                   </button>
-                  
+
                   <button
                     type="button"
-                    className="delete-button"
+                    className="resum-icon-button resum-delete-button"
+                    title="Eliminar"
+                    aria-label={`Eliminar ${resum.titol}`}
                     onClick={() => {
                       setResumPerEliminar({
                         id: resum.id,
@@ -1445,10 +1802,9 @@ if (pantalla === "resums") {
                       setErrorEliminacio("");
                     }}
                   >
-                    Eliminar
+                    🗑️
                   </button>
-
-                </>
+                </div>
               )}
             </div>
           ))}

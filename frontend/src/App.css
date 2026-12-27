@@ -421,3 +421,417 @@
 .chart-container h2 {
   margin-bottom: 12px;
 }
+
+button.primary-button.tornar-button {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  left: auto;
+
+  width: auto;
+  min-width: 120px;
+  max-width: max-content;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+
+  padding: 12px 20px;
+  border-radius: 14px;
+
+  z-index: 1000;
+  cursor: pointer;
+}
+
+button.primary-button.tornar-button span {
+  font-size: 22px;
+  line-height: 1;
+}
+
+@media (max-width: 600px) {
+  button.primary-button.tornar-button {
+    bottom: 16px;
+    right: 16px;
+    min-width: 0;
+    padding: 10px 16px;
+  }
+}
+
+/* Fila de cada resumen */
+.resum-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-bottom: 20px;
+}
+
+/* Botón del título del resumen */
+.resum-row .resum-title-button {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  margin: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* Botones de editar y eliminar */
+.resum-row .resum-icon-button {
+  flex: 0 0 42px;
+  width: 42px;
+  height: 42px;
+  min-width: 42px;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  margin: 0;
+  padding: 0;
+
+  background: transparent;
+  border: none;
+  border-radius: 10px;
+
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+
+  box-shadow: none;
+  transform: none;
+}
+
+/* Efecto al pasar el ratón */
+.resum-row .resum-icon-button:hover {
+  background: transparent;
+  border-color: #000;
+  box-shadow: none;
+  transform: none;
+}
+
+/* Al navegar con teclado */
+.resum-row .resum-icon-button:focus-visible {
+  outline: 2px solid #6254dc;
+  outline-offset: 3px;
+}
+
+/* Contenido del resumen */
+.resum-contingut {
+  white-space: pre-wrap;
+  line-height: 1.8;
+  text-align: left;
+}
+
+/* Editor del resumen */
+.resum-editor {
+  width: 100%;
+  min-height: 400px;
+  box-sizing: border-box;
+
+  padding: 20px;
+  border: 1px solid #c9c3e8;
+  border-radius: 12px;
+
+  background-color: #fff;
+  color: #1b1b1b;
+
+  font-family: inherit;
+  font-size: 16px;
+  line-height: 1.8;
+
+  resize: vertical;
+}
+
+/* Botones del editor */
+.resum-editor-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+/* Sección de temas identificados */
+.resum-temes {
+  margin-top: 30px;
+  padding-top: 20px;
+  border-top: 1px solid #e5e0f5;
+  text-align: left;
+}
+
+.resum-temes h2 {
+  font-size: 20px;
+  color: #1b2440;
+  margin-bottom: 16px;
+}
+
+.resum-temes-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.resum-tema {
+  display: inline-block;
+  padding: 9px 14px;
+  background-color: #eeeaff;
+  color: #4932a8;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+/* Campo para editar el título directamente */
+.resum-row .resum-title-input {
+  flex: 1 1 0;
+  min-width: 0;
+  width: auto;
+  box-sizing: border-box;
+
+  margin: 0;
+  text-align: left;
+
+  font: inherit;
+  font-weight: 600;
+
+  outline: none;
+  border: 2px solid #4932a8;
+  border-radius: 12px;
+}
+
+/* Resaltar el campo cuando se está editando */
+.resum-row .resum-title-input:focus {
+  border-color: #2e1a87;
+  box-shadow: 0 0 0 3px rgba(109, 40, 217, 0.15);
+}
+
+/* Símbolos de guardar y cancelar */
+.resum-row .resum-icon-button {
+  font-size: 22px;
+  font-weight: 600;
+}
+
+/* Tick verde para guardar */
+.resum-row .resum-save-button {
+  color: #16a34a;
+}
+
+/* Cruz roja para cancelar */
+.resum-row .resum-cancel-button {
+  color: #dc2626;
+}
+
+/* Mantener los colores al pasar el ratón */
+.resum-row .resum-save-button:hover {
+  color: #15803d;
+}
+
+.resum-row .resum-cancel-button:hover {
+  color: #b91c1c;
+}
+
+/* Fondo oscurecido */
+.delete-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  padding: 20px;
+  background-color: rgba(15, 23, 42, 0.55);
+}
+
+/* Ventana de confirmación */
+.delete-modal {
+  width: 100%;
+  max-width: 480px;
+  box-sizing: border-box;
+
+  padding: 30px;
+  background-color: #ffffff;
+  border-radius: 18px;
+
+  box-shadow: 0 20px 60px rgba(0, 0, 0, 0.25);
+  text-align: left;
+}
+
+.delete-modal h2 {
+  margin-top: 0;
+  color: #1b2440;
+}
+
+.delete-modal p {
+  line-height: 1.6;
+  color: #4b5563;
+}
+
+/* Botones */
+.delete-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 24px;
+}
+
+.delete-cancel-button,
+.delete-confirm-button {
+  padding: 12px 18px;
+  border-radius: 10px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.delete-cancel-button {
+  background: #f3f4f6;
+  color: #374151;
+  border: 1px solid #d1d5db;
+}
+
+.delete-confirm-button {
+  background: #dc2626;
+  color: white;
+  border: none;
+}
+
+.delete-confirm-button:hover {
+  background: #b91c1c;
+}
+
+.delete-cancel-button:disabled,
+.delete-confirm-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Progreso del cuestionario */
+.questionari-progress {
+  margin: 24px 0 30px;
+  padding: 20px;
+  background: #f6f3ff;
+  border-radius: 14px;
+  text-align: left;
+}
+
+.questionari-progress-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 14px;
+  color: #30215e;
+}
+
+.questionari-progress-track {
+  width: 100%;
+  height: 12px;
+  background: #e4dcfa;
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.questionari-progress-fill {
+  height: 100%;
+  background: #6d28d9;
+  border-radius: 20px;
+  transition: width 0.3s ease;
+}
+
+.questionari-progress-pending {
+  margin: 12px 0 0;
+  color: #655b78;
+  font-size: 14px;
+}
+
+/* Botones de preguntas */
+.pregunta-list-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  margin-bottom: 12px;
+  text-align: left;
+}
+
+/* Texto de la pregunta */
+.pregunta-list-text {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Estado de cada pregunta */
+.pregunta-estat {
+  flex-shrink: 0;
+  padding: 6px 12px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+/* Pregunta completada */
+.pregunta-completada {
+  background-color: #f0fdf4;
+  color: #166534;
+  border: 1px solid #86efac;
+}
+
+.estat-completada {
+  background-color: #dcfce7;
+  color: #166534;
+}
+
+/* Pregunta pendiente */
+.pregunta-pendent {
+  background-color: #ffffff;
+  color: #374151;
+  border: 1px solid #d1d5db;
+}
+
+.estat-pendent {
+  background-color: #f3f4f6;
+  color: #6b7280;
+}
+
+/* Generación de cuestionario adaptativo */
+.adaptat-section {
+  margin: 24px 0;
+  text-align: center;
+}
+
+.adaptat-button {
+  transition: background-color 0.2s;
+}
+
+.adaptat-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.65;
+}
+
+.adaptat-button.adaptat-creat,
+.adaptat-button.adaptat-creat:disabled {
+  background-color: #dcfce7;
+  color: #166534;
+  border: 1px solid #86efac;
+  opacity: 1;
+}
+
+.adaptat-help {
+  margin-top: 12px;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.adaptat-success {
+  margin-top: 12px;
+  font-size: 14px;
+  color: #166534;
+  font-weight: 500;
+}
