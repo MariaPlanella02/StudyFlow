@@ -424,8 +424,8 @@
 
 button.primary-button.tornar-button {
   position: fixed;
-  bottom: 24px;
-  right: 24px;
+  bottom: 48px;
+  right: max(24px, calc((100vw - 1100px) / 2));
   left: auto;
 
   width: auto;
@@ -817,9 +817,12 @@ button.primary-button.tornar-button span {
 
 .adaptat-button.adaptat-creat,
 .adaptat-button.adaptat-creat:disabled {
-  background-color: #dcfce7;
-  color: #166534;
-  border: 1px solid #86efac;
+  /*background-color: #dcfce7;*/
+  /*color: #166534;*/
+  /*border: 1px solid #86efac;*/
+  background-color: #ffffff;
+  color: #374151;
+  border: 1px solid #d1d5db;
   opacity: 1;
 }
 
@@ -832,6 +835,293 @@ button.primary-button.tornar-button span {
 .adaptat-success {
   margin-top: 12px;
   font-size: 14px;
-  color: #166534;
+  color: #374151;
   font-weight: 500;
+}
+
+/* Hover de las preguntas */
+button.primary-button.pregunta-list-button:hover {
+  background-color: #6d28d9;
+  color: #ffffff;
+  border-color: #6d28d9;
+}
+
+/* Texto principal de la pregunta */
+button.primary-button.pregunta-list-button:hover .pregunta-list-text {
+  color: #ffffff;
+}
+
+/* Etiqueta de pregunta completada */
+button.primary-button.pregunta-list-button:hover .estat-completada {
+  background-color: #dcfce7;
+  color: #166534;
+  font-weight: 700;
+}
+
+/* Etiqueta de pregunta pendiente */
+button.primary-button.pregunta-list-button:hover .estat-pendent {
+  background-color: #f3f4f6;
+  color: #374151;
+  font-weight: 700;
+}
+
+/* Usuario del header */
+.header-user {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.user-menu-container {
+  position: relative;
+}
+
+.user-menu-trigger {
+  width: 38px;
+  height: 38px;
+  padding: 0;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  border: none;
+  border-radius: 10px;
+  background: transparent;
+  color: #1b2440;
+
+  font-size: 26px;
+  cursor: pointer;
+}
+
+.user-menu-trigger:hover {
+  background: #eeeaff;
+}
+
+/* Menú desplegable */
+.user-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 3000;
+
+  width: 210px;
+  padding: 8px;
+
+  background: white;
+  border: 1px solid #e5e0f5;
+  border-radius: 12px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.14);
+}
+
+.user-dropdown button {
+  display: block;
+  width: 100%;
+  padding: 12px;
+
+  background: transparent;
+  border: none;
+  border-radius: 8px;
+
+  color: #1b2440;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.user-dropdown button:hover {
+  background: #f3f0ff;
+}
+
+.user-dropdown .user-logout {
+  color: #dc2626;
+}
+
+.user-dropdown .user-logout:hover {
+  background: #fff1f2;
+}
+
+.questionari-info {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  font-weight: 400;
+  opacity: 0.85;
+}
+
+/* Grupo de cuestionarios */
+.questionari-grup {
+  margin-bottom: 24px;
+}
+
+/* Botón desplegable */
+.questionari-desplegable {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+
+  margin: 8px 0 12px 16px;
+  padding: 8px 12px;
+
+  background: transparent;
+  border: none;
+
+  color: #4932a8;
+  font-size: 14px;
+  font-weight: 600;
+
+  cursor: pointer;
+}
+
+.questionari-desplegable:hover {
+  color: #6d28d9;
+  text-decoration: underline;
+}
+
+/* Cuestionarios adaptativos */
+.questionari-adaptats {
+  margin-left: 28px;
+  padding-left: 16px;
+  border-left: 3px solid #ded5ff;
+}
+
+.questionari-adaptats .resum-item {
+  margin-bottom: 14px;
+}
+
+/* Flecha desplegable de cuestionarios */
+.resum-row .questionari-arrow-button {
+  font-size: 28px;
+  font-weight: 600;
+  color: #4932a8;
+  background: transparent;
+  border: none;
+  cursor: pointer;
+}
+
+.resum-row .questionari-arrow-button:hover {
+  color: #6d28d9;
+  background: #f3f0ff;
+  border-radius: 8px;
+}
+
+/* Cuestionarios relacionados */
+.questionaris-relacionats {
+  margin: 24px 0 30px;
+  padding: 20px;
+  background: #f8f6ff;
+  border: 1px solid #e5e0f5;
+  border-radius: 14px;
+  text-align: left;
+}
+
+.questionaris-relacionats h2 {
+  margin: 0 0 16px;
+  font-size: 18px;
+  color: #30215e;
+}
+
+.questionaris-relacionats-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.questionari-relacionat-button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+
+  width: 100%;
+  padding: 12px 16px;
+
+  background: #ffffff;
+  border: 1px solid #ded5ff;
+  border-radius: 10px;
+
+  color: #30215e;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.questionari-relacionat-button:hover:not(:disabled) {
+  background: #eeeaff;
+  border-color: #a78bfa;
+}
+
+.questionari-relacionat-button.actual {
+  background: #ede9fe;
+  border-color: #8b5cf6;
+  cursor: default;
+}
+
+.questionari-actual-label {
+  flex-shrink: 0;
+  color: #6d28d9;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+/* Estados de los cuestionarios relacionados */
+.questionari-relacionat-estats {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.questionari-progres-text {
+  color: #6b7280;
+  font-size: 13px;
+}
+
+.questionari-estat {
+  padding: 5px 10px;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.questionari-estat.completat {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.questionari-estat.en-curs {
+  background: #fef3c7;
+  color: #92400e;
+}
+
+.questionari-estat.pendent {
+  background: #f3f4f6;
+  color: #4b5563;
+}
+
+/* Respuesta correcta */
+.primary-button.opcio-correcta,
+.primary-button.opcio-correcta:hover {
+  background-color: #dcfce7;
+  color: #166534;
+  border: 2px solid #22c55e;
+}
+
+/* Respuesta incorrecta seleccionada */
+.primary-button.opcio-incorrecta,
+.primary-button.opcio-incorrecta:hover {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border: 2px solid #ef4444;
+}
+
+/* Opciones restantes */
+.primary-button.opcio-neutral,
+.primary-button.opcio-neutral:hover {
+  background-color: #f3f4f6;
+  color: #4b5563;
+  border: 1px solid #d1d5db;
 }

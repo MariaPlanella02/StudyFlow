@@ -119,6 +119,39 @@ function App() {
   const [generantAdaptat, setGenerantAdaptat] = useState(false);
   const [errorAdaptat, setErrorAdaptat] = useState("");
 
+  const [menuUsuariObert, setMenuUsuariObert] = useState(false);
+
+  const [questionariEditant, setQuestionariEditant] =
+    useState<number | null>(null);
+
+  const [nomQuestionariEditat, setNomQuestionariEditat] =
+    useState("");
+
+  const [guardantNomQuestionari, setGuardantNomQuestionari] =
+    useState(false);
+
+    const [questionariPerEliminar, setQuestionariPerEliminar] =
+      useState<{ id: number; nom: string } | null>(null);
+
+    const [eliminantQuestionari, setEliminantQuestionari] =
+      useState(false);
+
+    const [errorEliminacioQuestionari, setErrorEliminacioQuestionari] =
+      useState("");
+
+    const [questionarisDesplegats, setQuestionarisDesplegats] =
+      useState<number[]>([]);
+
+    type ProgresQuestionari = {
+      total: number;
+      completades: number;
+    };
+
+    const [progresQuestionaris, setProgresQuestionaris] =
+      useState<Record<number, ProgresQuestionari>>({});
+
+    const [respostaCorrectaTest, setRespostaCorrectaTest] =
+    useState<string | null>(null);
 
   useEffect(() => {
     let actiu = true;
@@ -224,6 +257,259 @@ function App() {
       }
     }
 
+    function alternarDesplegable(questionariId: number) {
+      setQuestionarisDesplegats((anteriors) =>
+        anteriors.includes(questionariId)
+          ? anteriors.filter((id) => id !== questionariId)
+          : [...anteriors, questionariId]
+      );
+    }
+
+    function renderitzarQuestionari(questionari: any) {
+      return (
+        <div key={questionari.id} className="resum-item">
+          {questionariEditant === questionari.id ? (
+            <div className="resum-row">
+              <input
+                type="text"
+                className="primary-button resum-title-input"
+                value={nomQuestionariEditat}
+                maxLength={255}
+                autoFocus
+                onChange={(e) =>
+                  setNomQuestionariEditat(e.target.value)
+                }
+                placeholder="Nom del qüestionari"
+                aria-label="Editar nom del qüestionari"
+                onKeyDown={(e) => {
+                  if (e.key === "Escape") {
+                    setQuestionariEditant(null);
+                  }
+                }}
+              />
+
+              <button
+                type="button"
+                className="resum-icon-button resum-save-button"
+                title="Guardar"
+                aria-label="Guardar nom del qüestionari"
+                disabled={
+                  guardantNomQuestionari ||
+                  !nomQuestionariEditat.trim()
+                }
+                onClick={async () => {
+                  setGuardantNomQuestionari(true);
+
+                  try {
+                    const correcte = await canviarNomQuestionari(
+                      questionari.id,
+                      nomQuestionariEditat
+                    );
+
+                    if (correcte) {
+                      setQuestionariEditant(null);
+                    }
+                  } finally {
+                    setGuardantNomQuestionari(false);
+                  }
+                }}
+              >
+                ✓
+              </button>
+
+              <button
+                type="button"
+                className="resum-icon-button resum-cancel-button"
+                title="Cancel·lar"
+                aria-label="Cancel·lar edició"
+                disabled={guardantNomQuestionari}
+                onClick={() => setQuestionariEditant(null)}
+              >
+                ✕
+              </button>
+            </div>
+          ) : (
+            <div className="resum-row">
+              <button
+                type="button"
+                className="primary-button resum-title-button"
+                onClick={() => obrirQuestionari(questionari)}
+              >
+                <strong>{questionari.nom}</strong>
+
+                <span className="questionari-info">
+                  Material: {questionari.titol_material}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                className="resum-icon-button"
+                title="Canviar nom"
+                aria-label={`Canviar nom de ${questionari.nom}`}
+                onClick={() => {
+                  setQuestionariEditant(questionari.id);
+                  setNomQuestionariEditat(questionari.nom);
+                }}
+              >
+                ✏️
+              </button>
+
+              <button
+                type="button"
+                className="resum-icon-button resum-delete-button"
+                title="Eliminar qüestionari"
+                aria-label={`Eliminar ${questionari.nom}`}
+                onClick={() => {
+                  setQuestionariPerEliminar({
+                    id: questionari.id,
+                    nom: questionari.nom,
+                  });
+                  setErrorEliminacioQuestionari("");
+                }}
+              >
+                🗑️
+              </button>
+
+              {questionari.adaptat === false &&
+                questionaris.some(
+                  (q) => q.questionari_origen_id === questionari.id
+                ) && (
+                  <button
+                    type="button"
+                    className="resum-icon-button questionari-arrow-button"
+                    title="Mostrar o amagar qüestionaris adaptats"
+                    aria-label="Mostrar o amagar qüestionaris adaptats"
+                    aria-expanded={questionarisDesplegats.includes(questionari.id)}
+                    onClick={() => alternarDesplegable(questionari.id)}
+                  >
+                    {questionarisDesplegats.includes(questionari.id)
+                      ? "▾"
+                      : "▸"}
+                  </button>
+                )}
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    async function eliminarQuestionari() {
+      if (!questionariPerEliminar || eliminantQuestionari) return;
+
+      setEliminantQuestionari(true);
+      setErrorEliminacioQuestionari("");
+
+      try {
+        const resposta = await apiFetch(
+          `/api/questionaris/${questionariPerEliminar.id}`,
+          {
+            method: "DELETE",
+          }
+        );
+
+        const dades = await resposta.json();
+
+        if (!resposta.ok) {
+          throw new Error(
+            dades.error || "No s'ha pogut eliminar el qüestionari"
+          );
+        }
+
+        const idEliminat = questionariPerEliminar.id;
+
+        setQuestionaris((anteriors) =>
+          anteriors.filter((q) => q.id !== idEliminat)
+        );
+
+        if (questionariSeleccionat === idEliminat) {
+          setQuestionariSeleccionat(null);
+          setPreguntes([]);
+          setPreguntesCompletades([]);
+        }
+
+        setQuestionariPerEliminar(null);
+      } catch (error) {
+        setErrorEliminacioQuestionari(
+          error instanceof Error
+            ? error.message
+            : "Error eliminant el qüestionari"
+        );
+      } finally {
+        setEliminantQuestionari(false);
+      }
+    }
+  async function canviarNomQuestionari(
+    questionariId: number,
+    nomNou: string
+  ) {
+    try {
+      const resposta = await apiFetch(
+        `/api/questionaris/${questionariId}/nom`,
+        {
+          method: "PATCH",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify({
+            nom: nomNou,
+          }),
+        }
+      );
+
+      const dades = await resposta.json();
+
+      if (!resposta.ok) {
+        throw new Error(
+          dades.error || "Error actualitzant el nom"
+        );
+      }
+
+      setQuestionaris((anteriors) =>
+        anteriors.map((questionari) =>
+          questionari.id === questionariId
+            ? { ...questionari, nom: dades.questionari.nom }
+            : questionari
+        )
+      );
+
+      return true;
+    } catch (error) {
+      console.error(error);
+      setMissatge("No s'ha pogut canviar el nom del qüestionari.");
+      return false;
+    }
+  }
+
+  async function obrirEstadistiques() {
+    setMenuUsuariObert(false);
+
+    try {
+      const resposta = await apiFetch("/api/estadistiques");
+
+      if (!resposta.ok) {
+        throw new Error("Error carregant estadístiques");
+      }
+
+      const dades = await resposta.json();
+
+      setEstadistiques(dades.resumGeneral);
+
+      setEvolucio(
+        dades.evolucio.map((item: any) => ({
+          ...item,
+          percentatgePuntuacio: Number(item.percentatgePuntuacio),
+        }))
+      );
+
+      setTemesReforc(dades.temesReforc);
+      setPantalla("estadistiques");
+
+    } catch (error) {
+      console.error(error);
+      setMissatge("No s'han pogut carregar les estadístiques.");
+    }
+  }
   async function handlePdfChange(
     event: React.ChangeEvent<HTMLInputElement>,
   ) {
@@ -284,6 +570,52 @@ function App() {
     }
   }
 
+  async function obrirQuestionari(questionari: any) {
+    try {
+      const resposta = await apiFetch(
+        `/api/preguntes/${questionari.material_id}`
+      );
+
+      if (!resposta.ok) {
+        throw new Error("Error carregant preguntes");
+      }
+
+      const dades = await resposta.json();
+
+      setMaterialId(questionari.material_id);
+      setQuestionariSeleccionat(questionari.id);
+      setPreguntes(dades);
+      setPreguntesCompletades([]);
+
+      const inicialId = questionari.adaptat
+        ? questionari.questionari_origen_id
+        : questionari.id;
+
+      const relacionats = questionaris.filter(
+        (q) =>
+          q.id === inicialId ||
+          q.questionari_origen_id === inicialId
+      );
+
+      try {
+        await carregarProgresRelacionats(dades, relacionats);
+      } catch (error) {
+        console.error("Error carregant progrés relacionat:", error);
+      }
+
+      try {
+        await carregarProgresPreguntes(dades, questionari.id);
+      } catch (error) {
+        console.error("Error carregant el progrés:", error);
+      }
+
+      setPantalla("preguntes");
+    } catch (error) {
+      console.error(error);
+      setMissatge("No s'han pogut carregar les preguntes.");
+    }
+  }
+
 async function handleSubmit() {
   if (!material.trim()) {
     setMissatge(
@@ -310,7 +642,7 @@ async function handleSubmit() {
     setResums([
       {
         id: dades.dades.id,
-        titol: `Resum ${dades.dades.id}`,
+        titol: dades.dades.titol,
         contingut: dades.resum,
         temes: Array.isArray(dades.temes?.temes)
           ? dades.temes.temes
@@ -635,6 +967,42 @@ if (comprovantSessio) {
     );
   }
 
+  async function carregarProgresRelacionats(
+    llistaPreguntes: any[],
+    llistaQuestionaris: any[]
+  ) {
+    const nouProgres: Record<number, ProgresQuestionari> = {};
+
+    for (const questionari of llistaQuestionaris) {
+      const preguntesDelQuestionari = llistaPreguntes.filter(
+        (pregunta) => pregunta.questionari_id === questionari.id
+      );
+
+      const resultats = await Promise.all(
+        preguntesDelQuestionari.map(async (pregunta) => {
+          const resposta = await apiFetch(
+            `/api/resposta/${pregunta.id}`
+          );
+
+          if (!resposta.ok) {
+            throw new Error("Error carregant el progrés");
+          }
+
+          const dades = await resposta.json();
+
+          return dades !== null;
+        })
+      );
+
+      nouProgres[questionari.id] = {
+        total: preguntesDelQuestionari.length,
+        completades: resultats.filter(Boolean).length,
+      };
+    }
+
+    setProgresQuestionaris(nouProgres);
+  }
+
 if (pantalla === "estadistiques") {
   return (
     <div className="app">
@@ -781,15 +1149,43 @@ if (pantalla === "menu") {
           El teu espai d’estudi
         </span>
 
-        <div>
+        <div className="header-user">
           <span>Hola, {usuari.nom}</span>
 
-          <button
-            type="button"
-            onClick={tancarSessio}
-          >
-            Tancar sessió
-          </button>
+          <div className="user-menu-container">
+            <button
+              type="button"
+              className="user-menu-trigger"
+              aria-label="Obrir menú d'usuari"
+              aria-expanded={menuUsuariObert}
+              aria-haspopup="true"
+              onClick={() => setMenuUsuariObert(!menuUsuariObert)}
+            >
+              ⋮
+            </button>
+
+            {menuUsuariObert && (
+              <div className="user-dropdown">
+                <button
+                  type="button"
+                  onClick={obrirEstadistiques}
+                >
+                  📊 El meu progrés
+                </button>
+
+                <button
+                  type="button"
+                  className="user-logout"
+                  onClick={() => {
+                    setMenuUsuariObert(false);
+                    tancarSessio();
+                  }}
+                >
+                  ↪ Tancar sessió
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -808,9 +1204,6 @@ if (pantalla === "menu") {
           >
             📖 Resums
           </button>
-
-          <br />
-          <br />
 
           <button
             className="primary-button"
@@ -854,6 +1247,15 @@ if (pantalla === "menu") {
             }}
           >
             📊 El meu progrés
+          </button>
+
+          <button
+            className="primary-button tornar-button"
+            onClick={() => setPantalla("home")}
+            aria-label="Tornar al menú"
+          >
+            <span aria-hidden="true">↩</span>
+            Tornar
           </button>
 
         </section>
@@ -1001,6 +1403,9 @@ if (
       setRespostaSeleccionada(resposta);
       setResultatResposta(dades.feedback);
       setRespostaBloquejada(true);
+      setRespostaCorrectaTest(
+        dades.resposta_correcta?.trim().toUpperCase() ?? null
+      );
 
       setPreguntesCompletades((anteriors) =>
         anteriors.includes(pregunta.id)
@@ -1015,6 +1420,24 @@ if (
     } finally {
       setCarregant(false);
     }
+  }
+
+  function classeOpcioTest(opcio: string) {
+    if (!respostaBloquejada) {
+      return respostaSeleccionada === opcio
+        ? "primary-button seleccionada"
+        : "primary-button";
+    }
+
+    if (opcio === respostaCorrectaTest) {
+      return "primary-button opcio-correcta";
+    }
+
+    if (opcio === respostaSeleccionada) {
+      return "primary-button opcio-incorrecta";
+    }
+
+    return "primary-button opcio-neutral";
   }
 
 
@@ -1042,68 +1465,87 @@ if (
             <div>
 
               <button
-                className={
-                  respostaSeleccionada === "A"
-                    ? "primary-button seleccionada"
-                    : "primary-button"
-                }
+                className={classeOpcioTest("A")}
                 disabled={respostaBloquejada}
                 onClick={() =>
                   comprovarResposta("A")
                 }
               >
                 A. {pregunta?.opcio_a}
+
+                {respostaBloquejada && respostaCorrectaTest === "A" && (
+                  <span aria-label="Resposta correcta"> ✓</span>
+                )}
+
+                {respostaBloquejada &&
+                  respostaSeleccionada === "A" &&
+                  respostaCorrectaTest !== "A" && (
+                    <span aria-label="Resposta incorrecta"> ✕</span>
+                  )}
+
               </button>
 
-              <br />
-              <br />
-
               <button
-                className={
-                  respostaSeleccionada === "B"
-                    ? "primary-button seleccionada"
-                    : "primary-button"
-                }
+                className={classeOpcioTest("B")}
                 disabled={respostaBloquejada}
                 onClick={() =>
                   comprovarResposta("B")
                 }
               >
                 B. {pregunta?.opcio_b}
+
+                {respostaBloquejada && respostaCorrectaTest === "B" && (
+                  <span aria-label="Resposta correcta"> ✓</span>
+                )}
+
+                {respostaBloquejada &&
+                  respostaSeleccionada === "B" &&
+                  respostaCorrectaTest !== "B" && (
+                    <span aria-label="Resposta incorrecta"> ✕</span>
+                  )}
+
               </button>
 
-              <br />
-              <br />
-
               <button
-                className={
-                  respostaSeleccionada === "C"
-                    ? "primary-button seleccionada"
-                    : "primary-button"
-                }
+                className={classeOpcioTest("C")}
                 disabled={respostaBloquejada}
                 onClick={() =>
                   comprovarResposta("C")
                 }
               >
                 C. {pregunta?.opcio_c}
+
+                {respostaBloquejada && respostaCorrectaTest === "C" && (
+                  <span aria-label="Resposta correcta"> ✓</span>
+                )}
+
+                {respostaBloquejada &&
+                  respostaSeleccionada === "C" &&
+                  respostaCorrectaTest !== "C" && (
+                    <span aria-label="Resposta incorrecta"> ✕</span>
+                  )}
+
               </button>
 
-              <br />
-              <br />
-
               <button
-                className={
-                  respostaSeleccionada === "D"
-                    ? "primary-button seleccionada"
-                    : "primary-button"
-                }
+                className={classeOpcioTest("D")}
                 disabled={respostaBloquejada}
                 onClick={() =>
                   comprovarResposta("D")
                 }
               >
                 D. {pregunta?.opcio_d}
+
+                {respostaBloquejada && respostaCorrectaTest === "D" && (
+                  <span aria-label="Resposta correcta"> ✓</span>
+                )}
+
+                {respostaBloquejada &&
+                  respostaSeleccionada === "D" &&
+                  respostaCorrectaTest !== "D" && (
+                    <span aria-label="Resposta incorrecta"> ✕</span>
+                  )}
+
               </button>
 
             </div>
@@ -1201,7 +1643,7 @@ if (
           <br />
           <br />
 
-          {resultatResposta && (
+          {pregunta?.tipus === "oberta" && resultatResposta && (
             <p className="feedback">
               {resultatResposta}
             </p>
@@ -1231,6 +1673,58 @@ if (pantalla === "questionaris") {
         <section className="study-card">
           <h1>Els meus qüestionaris</h1>
 
+          {questionariPerEliminar && (
+            <div className="delete-overlay">
+              <div
+                className="delete-modal"
+                role="alertdialog"
+                aria-modal="true"
+                aria-labelledby="delete-questionari-title"
+                aria-describedby="delete-questionari-description"
+              >
+                <h2 id="delete-questionari-title">
+                  Eliminar qüestionari?
+                </h2>
+
+                <p id="delete-questionari-description">
+                  Vols eliminar "{questionariPerEliminar.nom}"?
+                  També s'eliminaran totes les preguntes,
+                  respostes i resultats associats a aquest qüestionari.
+                  El material d'estudi i el resum es conservaran.
+                  Aquesta acció no es pot desfer.
+                </p>
+
+                {errorEliminacioQuestionari && (
+                  <p className="feedback" role="alert">
+                    {errorEliminacioQuestionari}
+                  </p>
+                )}
+
+                <div className="delete-modal-actions">
+                  <button
+                    type="button"
+                    className="delete-cancel-button"
+                    disabled={eliminantQuestionari}
+                    onClick={() => setQuestionariPerEliminar(null)}
+                  >
+                    Cancel·lar
+                  </button>
+
+                  <button
+                    type="button"
+                    className="delete-confirm-button"
+                    disabled={eliminantQuestionari}
+                    onClick={eliminarQuestionari}
+                  >
+                    {eliminantQuestionari
+                      ? "Eliminant..."
+                      : "Sí, eliminar"}
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           <p>
             Selecciona un qüestionari per consultar-ne les preguntes.
           </p>
@@ -1239,53 +1733,29 @@ if (pantalla === "questionaris") {
             <p>Encara no tens qüestionaris guardats.</p>
           )}
 
-          {questionaris.map((questionari) => (
-            <button
-              key={questionari.id}
-              className="primary-button"
-              onClick={async () => {
-                setMaterialId(questionari.material_id);
-                setQuestionariSeleccionat(questionari.id);
+          {questionaris
+            .filter((q) => q.adaptat === false)
+            .map((inicial) => {
+              const adaptats = questionaris.filter(
+                (q) => q.questionari_origen_id === inicial.id
+              );
 
-                const resposta = await apiFetch(
-                  `/api/preguntes/${questionari.material_id}`
-                );
+              const desplegat = questionarisDesplegats.includes(inicial.id);
 
-                if (!resposta.ok) {
-                  setMissatge("Error carregant preguntes.");
-                  return;
-                }
+              return (
+                <div key={inicial.id} className="questionari-grup">
+                  {renderitzarQuestionari(inicial)}
 
-                const dades = await resposta.json();
-
-                setPreguntes(dades);
-                setPreguntesCompletades([]);
-
-                try {
-                  await carregarProgresPreguntes(dades, questionari.id);
-                } catch (error) {
-                  console.error("Error carregant el progrés:", error);
-                }
-
-                setPantalla("preguntes");
-              }}
-            >
-              <strong>
-              {questionari.adaptat
-                  ? "Qüestionari adaptat"
-                  : "Qüestionari inicial"}
-                {" "}#{questionari.id}
-              </strong>
-
-              <p>
-                Material: {questionari.titol_material}
-              </p>
-
-              <span>
-                {questionari.total_preguntes} preguntes
-              </span>
-            </button>
-          ))}
+                  {adaptats.length > 0 && desplegat && (
+                    <div className="questionari-adaptats">
+                      {adaptats.map((adaptat) =>
+                        renderitzarQuestionari(adaptat)
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
 
           <button
             className="primary-button tornar-button"
@@ -1324,6 +1794,17 @@ if (pantalla === "preguntes") {
     (q) => q.id === questionariSeleccionat
   );
 
+  const questionariInicialId = questionariActual?.adaptat
+    ? questionariActual.questionari_origen_id
+    : questionariActual?.id;
+
+  const questionarisRelacionats = questionaris.filter(
+    (q) =>
+      q.id === questionariInicialId ||
+      q.questionari_origen_id === questionariInicialId
+  );
+
+
   const esQuestionariInicial =
     questionariActual?.adaptat === false;
 
@@ -1353,15 +1834,43 @@ if (pantalla === "preguntes") {
           El teu espai d’estudi
         </span>
 
-        <div>
+        <div className="header-user">
           <span>Hola, {usuari.nom}</span>
 
-          <button
-            type="button"
-            onClick={tancarSessio}
-          >
-            Tancar sessió
-          </button>
+          <div className="user-menu-container">
+            <button
+              type="button"
+              className="user-menu-trigger"
+              aria-label="Obrir menú d'usuari"
+              aria-expanded={menuUsuariObert}
+              aria-haspopup="true"
+              onClick={() => setMenuUsuariObert(!menuUsuariObert)}
+            >
+              ⋮
+            </button>
+
+            {menuUsuariObert && (
+              <div className="user-dropdown">
+                <button
+                  type="button"
+                  onClick={obrirEstadistiques}
+                >
+                  📊 El meu progrés
+                </button>
+
+                <button
+                  type="button"
+                  className="user-logout"
+                  onClick={() => {
+                    setMenuUsuariObert(false);
+                    tancarSessio();
+                  }}
+                >
+                  ↪ Tancar sessió
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
       <main className="main-content">
@@ -1396,6 +1905,68 @@ if (pantalla === "preguntes") {
             </p>
           </div>
 
+          {questionarisRelacionats.length > 1 && (
+            <div className="questionaris-relacionats">
+              <h2>Qüestionaris relacionats</h2>
+
+              <div className="questionaris-relacionats-list">
+                {questionarisRelacionats.map((q) => {
+                  const progres = progresQuestionaris[q.id];
+
+                  const estat =
+                    !progres || progres.total === 0
+                      ? "Pendent"
+                      : progres.completades === progres.total
+                        ? "Completat"
+                        : progres.completades > 0
+                          ? "En curs"
+                          : "Pendent";
+
+                  return (
+                    <button
+                      key={q.id}
+                      type="button"
+                      className={`questionari-relacionat-button ${
+                        q.id === questionariSeleccionat ? "actual" : ""
+                      }`}
+                      disabled={q.id === questionariSeleccionat}
+                      onClick={() => obrirQuestionari(q)}
+                    >
+                      <span>{q.nom}</span>
+
+                      <div className="questionari-relacionat-estats">
+                        {progres && (
+                          <span className="questionari-progres-text">
+                            {progres.completades}/{progres.total}
+                          </span>
+                        )}
+
+                        <span
+                          className={`questionari-estat ${
+                            estat === "Completat"
+                              ? "completat"
+                              : estat === "En curs"
+                                ? "en-curs"
+                                : "pendent"
+                          }`}
+                        >
+                          {estat === "Completat" ? "✓ " : ""}
+                          {estat}
+                        </span>
+
+                        {q.id === questionariSeleccionat && (
+                          <span className="questionari-actual-label">
+                            Actual
+                          </span>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           <button
             className="primary-button tornar-button"
             onClick={() => setPantalla("questionaris")}
@@ -1427,63 +1998,71 @@ if (pantalla === "preguntes") {
 
                 if (respostaGuardada) {
 
-                setRespostaBloquejada(true);
-
-                setRespostaUsuari(
-                  respostaGuardada.resposta_usuari
-                );
-
-                setRespostaSeleccionada(
-                  respostaGuardada.resposta_usuari
-                );
-
-
-                if (pregunta.tipus === "oberta") {
-
-                  setResultatResposta(
-                    `Puntuació: ${
-                      respostaGuardada.puntuacio ?? "N/A"
-                    }/10
-
-                    ${respostaGuardada.feedback ?? ""}`
+                  setRespostaCorrectaTest(
+                    pregunta.tipus === "test"
+                      ? respostaGuardada.resposta_correcta?.trim().toUpperCase() ?? null
+                      : null
                   );
 
-                }
-                else if (respostaGuardada.correcta) {
+                  setRespostaBloquejada(true);
 
-                  setResultatResposta(
-                    "Resposta correcta"
+                  setRespostaUsuari(
+                    respostaGuardada.resposta_usuari
                   );
 
-                }
-                else {
-
-                  setResultatResposta(
-                    `Resposta incorrecta. Resposta correcta: ${respostaGuardada.resposta_correcta}`
+                  setRespostaSeleccionada(
+                    respostaGuardada.resposta_usuari
                   );
 
-                }
-              } else {
 
-                  setRespostaBloquejada(false);
+                  if (pregunta.tipus === "oberta") {
 
-                  setRespostaUsuari("");
+                    setResultatResposta(
+                      `Puntuació: ${
+                        respostaGuardada.puntuacio ?? "N/A"
+                      }/10
 
-                  setResultatResposta(null);
+                      ${respostaGuardada.feedback ?? ""}`
+                    );
 
-                  setRespostaSeleccionada(null);
+                  }
+                  else if (respostaGuardada.correcta) {
 
-                }
+                    setResultatResposta(
+                      "Resposta correcta"
+                    );
 
-                setPreguntaSeleccionada(
-                  pregunta.id
-                );
+                  }
+                  else {
 
-                setPantalla(
-                  "pregunta-detail"
-                );
+                    setResultatResposta(
+                      `Resposta incorrecta. Resposta correcta: ${respostaGuardada.resposta_correcta}`
+                    );
 
-              }}
+                  }
+                } else {
+
+                    setRespostaCorrectaTest(null);
+
+                    setRespostaBloquejada(false);
+
+                    setRespostaUsuari("");
+
+                    setResultatResposta(null);
+
+                    setRespostaSeleccionada(null);
+
+                  }
+
+                  setPreguntaSeleccionada(
+                    pregunta.id
+                  );
+
+                  setPantalla(
+                    "pregunta-detail"
+                  );
+
+                }}
             >
               <span className="pregunta-list-text">
                 {pregunta.pregunta}
@@ -1545,8 +2124,27 @@ if (pantalla === "preguntes") {
                       );
                     }
 
-                    // Recuperar els qüestionaris guardats a PostgreSQL
-                    await carregarQuestionaris();
+                    // Recuperar el nou qüestionari i les seves preguntes
+                    const respostaQuestionaris = await apiFetch("/api/questionaris");
+
+                    if (!respostaQuestionaris.ok) {
+                      throw new Error("No s'han pogut carregar els qüestionaris");
+                    }
+
+                    const llistaQuestionaris = await respostaQuestionaris.json();
+
+                    setQuestionaris(llistaQuestionaris);
+
+                    const nouQuestionari = llistaQuestionaris.find(
+                      (q: any) => q.id === dades.questionariId
+                    );
+
+                    if (!nouQuestionari) {
+                      throw new Error("No s'ha trobat el qüestionari adaptat generat");
+                    }
+
+                    // Obrir directament el qüestionari adaptat
+                    await obrirQuestionari(nouQuestionari);
 
                   } catch (error) {
                     setErrorAdaptat(
@@ -1610,18 +2208,46 @@ if (pantalla === "resums") {
         </a>
 
         <span className="header-label">
-          El teu espai d’estudi
+          El teu espai d’estudi personalitzat
         </span>
 
-        <div>
+        <div className="header-user">
           <span>Hola, {usuari.nom}</span>
 
-          <button
-            type="button"
-            onClick={tancarSessio}
-          >
-            Tancar sessió
-          </button>
+          <div className="user-menu-container">
+            <button
+              type="button"
+              className="user-menu-trigger"
+              aria-label="Obrir menú d'usuari"
+              aria-expanded={menuUsuariObert}
+              aria-haspopup="true"
+              onClick={() => setMenuUsuariObert(!menuUsuariObert)}
+            >
+              ⋮
+            </button>
+
+            {menuUsuariObert && (
+              <div className="user-dropdown">
+                <button
+                  type="button"
+                  onClick={obrirEstadistiques}
+                >
+                  📊 El meu progrés
+                </button>
+
+                <button
+                  type="button"
+                  className="user-logout"
+                  onClick={() => {
+                    setMenuUsuariObert(false);
+                    tancarSessio();
+                  }}
+                >
+                  ↪ Tancar sessió
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
       <main className="main-content">
@@ -1805,15 +2431,43 @@ if (pantalla === "resums") {
           <span>StudyFlow</span>
         </a>
         <span className="header-label">El teu espai d’estudi</span>
-        <div>
+        <div className="header-user">
           <span>Hola, {usuari.nom}</span>
 
-          <button
-            type="button"
-            onClick={tancarSessio}
-          >
-            Tancar sessió
-          </button>
+          <div className="user-menu-container">
+            <button
+              type="button"
+              className="user-menu-trigger"
+              aria-label="Obrir menú d'usuari"
+              aria-expanded={menuUsuariObert}
+              aria-haspopup="true"
+              onClick={() => setMenuUsuariObert(!menuUsuariObert)}
+            >
+              ⋮
+            </button>
+
+            {menuUsuariObert && (
+              <div className="user-dropdown">
+                <button
+                  type="button"
+                  onClick={obrirEstadistiques}
+                >
+                  📊 El meu progrés
+                </button>
+
+                <button
+                  type="button"
+                  className="user-logout"
+                  onClick={() => {
+                    setMenuUsuariObert(false);
+                    tancarSessio();
+                  }}
+                >
+                  ↪ Tancar sessió
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 

@@ -250,6 +250,18 @@ app.post("/api/material", async (req, res) => {
 
     const materialId = resultat.rows[0].id;
 
+    const titolInicial = `Resum ${materialId}`;
+
+    await pool.query(
+      `
+      UPDATE material_estudi
+      SET titol = $1
+      WHERE id = $2
+        AND usuari_id = $3
+      `,
+      [titolInicial, materialId, usuariId],
+    );
+
     const resum = await generarResum(material);
 
     await pool.query(
@@ -349,7 +361,10 @@ app.post("/api/material", async (req, res) => {
       resum,
       temes,
       preguntesGenerades: preguntes.preguntes.length,
-      dades: resultat.rows[0],
+      dades: {
+        ...resultat.rows[0],
+        titol: titolInicial,
+      },
     });
   } catch (error) {
     console.error(error);
@@ -684,6 +699,8 @@ app.post("/api/resposta", async (req, res) => {
       correcta,
       puntuacio,
       feedback,
+      resposta_correcta:
+        pregunta.tipus === "test" ? pregunta.resposta_correcta : undefined,
     });
   } catch (error) {
     console.error(error);
@@ -953,11 +970,13 @@ app.post("/api/questionari-adaptat/:materialId", async (req, res) => {
       FROM pregunta p
       INNER JOIN questionari q
         ON q.id = p.questionari_id
+      INNER JOIN material_estudi m
+        ON m.id = q.material_id
       LEFT JOIN resposta r
         ON r.pregunta_id = p.id
-      AND r.usuari_id = $2
       WHERE q.material_id = $1
         AND q.adaptat = false
+        AND m.usuari_id = $2
       `,
       [materialId, usuariId],
     );
@@ -969,6 +988,27 @@ app.post("/api/questionari-adaptat/:materialId", async (req, res) => {
         error: `Cal completar les 5 preguntes inicials. Progrés: ${completades}/${total}`,
       });
     }
+
+    // Obtenir el qüestionari inicial del material
+    const inicialResult = await pool.query(
+      `
+      SELECT id
+      FROM questionari
+      WHERE material_id = $1
+        AND adaptat = false
+      ORDER BY data_creacio DESC, id DESC
+      LIMIT 1
+      `,
+      [materialId],
+    );
+
+    if (inicialResult.rows.length === 0) {
+      return res.status(404).json({
+        error: "No s'ha trobat el qüestionari inicial",
+      });
+    }
+
+    const questionariOrigenId = inicialResult.rows[0].id;
 
     // Comprovar si ja existeix un qüestionari adaptat
     const adaptatResult = await pool.query(
@@ -1028,19 +1068,16 @@ app.post("/api/questionari-adaptat/:materialId", async (req, res) => {
 
     const questionariResult = await pool.query(
       `
-          INSERT INTO questionari (
-            material_id,
-            nom,
-            adaptat
-          )
-          VALUES (
-            $1,
-            $2,
-            $3
-          )
-          RETURNING id
-          `,
-      [materialId, "Qüestionari adaptat", true],
+      INSERT INTO questionari (
+        material_id,
+        nom,
+        adaptat,
+        questionari_origen_id
+      )
+      VALUES ($1, $2, $3, $4)
+      RETURNING id
+      `,
+      [materialId, "Qüestionari adaptat", true, questionariOrigenId],
     );
 
     const questionariId = questionariResult.rows[0].id;
@@ -1085,8 +1122,9 @@ app.post("/api/questionari-adaptat/:materialId", async (req, res) => {
       );
     }
 
-    res.json({
+    return res.json({
       missatge: "Qüestionari adaptat generat correctament",
+      questionariId,
       temesDebils,
       preguntesGenerades: preguntes.preguntes.length,
     });
@@ -1116,6 +1154,7 @@ app.get("/api/questionaris", async (req, res) => {
         q.material_id,
         q.nom,
         q.adaptat,
+        q.questionari_origen_id,
         q.data_creacio,
         m.titol AS titol_material,
         COUNT(p.id)::integer AS total_preguntes
@@ -1130,6 +1169,7 @@ app.get("/api/questionaris", async (req, res) => {
         q.material_id,
         q.nom,
         q.adaptat,
+        q.questionari_origen_id,
         q.data_creacio,
         m.titol,
         m.id
@@ -1144,6 +1184,63 @@ app.get("/api/questionaris", async (req, res) => {
 
     return res.status(500).json({
       error: "Error carregant qüestionaris",
+    });
+  }
+});
+
+// Modificar el nom d'un qüestionari
+app.patch("/api/questionaris/:id/nom", async (req, res) => {
+  const usuariId = req.session.usuariId;
+  const questionariId = Number(req.params.id);
+  const { nom } = req.body;
+
+  if (!usuariId) {
+    return res.status(401).json({
+      error: "Cal iniciar sessió",
+    });
+  }
+
+  if (!Number.isInteger(questionariId) || questionariId <= 0) {
+    return res.status(400).json({
+      error: "Identificador de qüestionari no vàlid",
+    });
+  }
+
+  if (typeof nom !== "string" || !nom.trim() || nom.trim().length > 255) {
+    return res.status(400).json({
+      error: "El nom ha de tenir entre 1 i 255 caràcters",
+    });
+  }
+
+  try {
+    const resultat = await pool.query(
+      `
+      UPDATE questionari q
+      SET nom = $1
+      FROM material_estudi m
+      WHERE q.id = $2
+        AND q.material_id = m.id
+        AND m.usuari_id = $3
+      RETURNING q.id, q.nom
+      `,
+      [nom.trim(), questionariId, usuariId],
+    );
+
+    if (resultat.rows.length === 0) {
+      return res.status(404).json({
+        error: "Qüestionari no trobat",
+      });
+    }
+
+    return res.json({
+      missatge: "Nom actualitzat correctament",
+      questionari: resultat.rows[0],
+    });
+  } catch (error) {
+    console.error("Error actualitzant el nom:", error);
+
+    return res.status(500).json({
+      error: "No s'ha pogut actualitzar el nom",
     });
   }
 });
@@ -1200,6 +1297,99 @@ app.patch("/api/material/:materialId/titol", async (req, res) => {
     return res.status(500).json({
       error: "Error actualitzant el títol",
     });
+  }
+});
+
+// Eliminar un qüestionari i les seves respostes
+app.delete("/api/questionaris/:id", async (req, res) => {
+  const usuariId = req.session.usuariId;
+  const questionariId = Number(req.params.id);
+
+  if (!usuariId) {
+    return res.status(401).json({
+      error: "Cal iniciar sessió",
+    });
+  }
+
+  if (!Number.isInteger(questionariId) || questionariId <= 0) {
+    return res.status(400).json({
+      error: "Identificador de qüestionari no vàlid",
+    });
+  }
+
+  const client = await pool.connect();
+
+  try {
+    await client.query("BEGIN");
+
+    // Comprovar que el qüestionari pertany a l'usuari
+    const questionariResult = await client.query(
+      `
+      SELECT q.id
+      FROM questionari q
+      INNER JOIN material_estudi m
+        ON m.id = q.material_id
+      WHERE q.id = $1
+        AND m.usuari_id = $2
+      FOR UPDATE OF q
+      `,
+      [questionariId, usuariId],
+    );
+
+    if (questionariResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+
+      return res.status(404).json({
+        error: "Qüestionari no trobat",
+      });
+    }
+
+    // Eliminar les respostes de les preguntes
+    await client.query(
+      `
+      DELETE FROM resposta
+      WHERE pregunta_id IN (
+        SELECT id
+        FROM pregunta
+        WHERE questionari_id = $1
+      )
+      `,
+      [questionariId],
+    );
+
+    // Eliminar les preguntes
+    await client.query(
+      `
+      DELETE FROM pregunta
+      WHERE questionari_id = $1
+      `,
+      [questionariId],
+    );
+
+    // Eliminar només el qüestionari seleccionat
+    await client.query(
+      `
+      DELETE FROM questionari
+      WHERE id = $1
+      `,
+      [questionariId],
+    );
+
+    await client.query("COMMIT");
+
+    return res.json({
+      missatge: "Qüestionari eliminat correctament",
+    });
+  } catch (error) {
+    await client.query("ROLLBACK");
+
+    console.error("Error eliminant qüestionari:", error);
+
+    return res.status(500).json({
+      error: "No s'ha pogut eliminar el qüestionari",
+    });
+  } finally {
+    client.release();
   }
 });
 
