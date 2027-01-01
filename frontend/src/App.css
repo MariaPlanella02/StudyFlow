@@ -424,8 +424,8 @@
 
 button.primary-button.tornar-button {
   position: fixed;
-  bottom: 48px;
-  right: max(24px, calc((100vw - 1100px) / 2));
+  bottom: 24px;
+  right: 24px;
   left: auto;
 
   width: auto;
@@ -1338,4 +1338,31 @@ button.primary-button.pregunta-list-button:hover .estat-pendent {
   .auth-brand h1 {
     font-size: 26px;
   }
+}
+
+.questionari-estat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.pregunta-estat {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+}
+
+.adaptat-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+.feature-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }

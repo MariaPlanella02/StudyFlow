@@ -1,3 +1,16 @@
+import {
+  ArrowLeft,
+  BookOpen,
+  ChartColumn,
+  Check,
+  ClipboardList,
+  LibraryBig,
+  LogOut,
+  Pencil,
+  Save,
+  Trash2,
+  X
+} from "lucide-react";
 import * as pdfjsLib from 'pdfjs-dist';
 import pdfjsWorker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
 import { useEffect, useRef, useState } from 'react';
@@ -314,7 +327,7 @@ function App() {
                   }
                 }}
               >
-                ✓
+                <Check size={24} strokeWidth={2.5} aria-hidden="true" />
               </button>
 
               <button
@@ -325,7 +338,7 @@ function App() {
                 disabled={guardantNomQuestionari}
                 onClick={() => setQuestionariEditant(null)}
               >
-                ✕
+                <X size={20} strokeWidth={2.5} aria-hidden="true" />
               </button>
             </div>
           ) : (
@@ -352,7 +365,7 @@ function App() {
                   setNomQuestionariEditat(questionari.nom);
                 }}
               >
-                ✏️
+                <Pencil size={20} strokeWidth={2} aria-hidden="true" />
               </button>
 
               <button
@@ -368,7 +381,7 @@ function App() {
                   setErrorEliminacioQuestionari("");
                 }}
               >
-                🗑️
+                <Trash2 size={20} strokeWidth={2} aria-hidden="true" />
               </button>
 
               {questionari.adaptat === false &&
@@ -1253,7 +1266,7 @@ if (pantalla === "menu") {
                   type="button"
                   onClick={obrirEstadistiques}
                 >
-                  📊 El meu progrés
+                  <ChartColumn size={20} strokeWidth={2} aria-hidden="true" /> El meu progrés
                 </button>
 
                 <button
@@ -1264,7 +1277,7 @@ if (pantalla === "menu") {
                     tancarSessio();
                   }}
                 >
-                  ↪ Tancar sessió
+                  <LogOut size={20} strokeWidth={2} aria-hidden="true" />Tancar sessió
                 </button>
               </div>
             )}
@@ -1285,7 +1298,7 @@ if (pantalla === "menu") {
               setPantalla("resums");
             }}
           >
-            📖 Resums
+            <BookOpen size={20} strokeWidth={2} aria-hidden="true" /> Resums
           </button>
 
           <button
@@ -1296,7 +1309,7 @@ if (pantalla === "menu") {
               setPantalla("questionaris");
             }}
           >
-            📝 Qüestionaris
+            <ClipboardList size={20} strokeWidth={2} aria-hidden="true" /> Qüestionaris
           </button>
 
           <button
@@ -1329,7 +1342,7 @@ if (pantalla === "menu") {
               }
             }}
           >
-            📊 El meu progrés
+            <ChartColumn size={20} strokeWidth={2} aria-hidden="true" /> El meu progrés
           </button>
 
           <button
@@ -1337,7 +1350,7 @@ if (pantalla === "menu") {
             onClick={() => setPantalla("home")}
             aria-label="Tornar al menú"
           >
-            <span aria-hidden="true">↩</span>
+            <ArrowLeft size={20} strokeWidth={2} aria-hidden="true" />
             Tornar
           </button>
 
@@ -1378,7 +1391,7 @@ if (
                   className="primary-button"
                   onClick={guardarContingutResum}
                 >
-                  💾 Desar canvis
+                  <Save size={20} strokeWidth={2} aria-hidden="true" /> Desar canvis
                 </button>
 
                 <button
@@ -1425,7 +1438,7 @@ if (
                   setEditantContingut(true);
                 }}
               >
-                ✏️ Editar resum
+                <Pencil size={20} strokeWidth={2} aria-hidden="true" /> Editar resum
               </button>
             </>
           )}
@@ -1438,7 +1451,7 @@ if (
             }}
             aria-label="Tornar als resums"
           >
-            <span aria-hidden="true">↩</span>
+            <ArrowLeft size={20} strokeWidth={2} aria-hidden="true" />
             Tornar
           </button>
         </section>
@@ -1557,13 +1570,13 @@ if (
                 A. {pregunta?.opcio_a}
 
                 {respostaBloquejada && respostaCorrectaTest === "A" && (
-                  <span aria-label="Resposta correcta"> ✓</span>
+                  <span aria-label="Resposta correcta"> <Check size={20} strokeWidth={2.5} aria-hidden="true" /> </span>
                 )}
 
                 {respostaBloquejada &&
                   respostaSeleccionada === "A" &&
                   respostaCorrectaTest !== "A" && (
-                    <span aria-label="Resposta incorrecta"> ✕</span>
+                    <span aria-label="Resposta incorrecta"> <X size={20} strokeWidth={2.5} aria-hidden="true" /> </span>
                   )}
 
               </button>
@@ -1578,13 +1591,13 @@ if (
                 B. {pregunta?.opcio_b}
 
                 {respostaBloquejada && respostaCorrectaTest === "B" && (
-                  <span aria-label="Resposta correcta"> ✓</span>
+                  <span aria-label="Resposta correcta">  <Check size={20} strokeWidth={2.5} aria-hidden="true" /> </span>
                 )}
 
                 {respostaBloquejada &&
                   respostaSeleccionada === "B" &&
                   respostaCorrectaTest !== "B" && (
-                    <span aria-label="Resposta incorrecta"> ✕</span>
+                    <span aria-label="Resposta incorrecta"> <X size={20} strokeWidth={2.5} aria-hidden="true" /> </span>
                   )}
 
               </button>
@@ -1599,13 +1612,13 @@ if (
                 C. {pregunta?.opcio_c}
 
                 {respostaBloquejada && respostaCorrectaTest === "C" && (
-                  <span aria-label="Resposta correcta"> ✓</span>
+                  <span aria-label="Resposta correcta">  <Check size={20} strokeWidth={2.5} aria-hidden="true" /> </span>
                 )}
 
                 {respostaBloquejada &&
                   respostaSeleccionada === "C" &&
                   respostaCorrectaTest !== "C" && (
-                    <span aria-label="Resposta incorrecta"> ✕</span>
+                    <span aria-label="Resposta incorrecta"> <X size={20} strokeWidth={2.5} aria-hidden="true" /> </span>
                   )}
 
               </button>
@@ -1620,13 +1633,13 @@ if (
                 D. {pregunta?.opcio_d}
 
                 {respostaBloquejada && respostaCorrectaTest === "D" && (
-                  <span aria-label="Resposta correcta"> ✓</span>
+                  <span aria-label="Resposta correcta"> <Check size={20} strokeWidth={2.5} aria-hidden="true" /> </span>
                 )}
 
                 {respostaBloquejada &&
                   respostaSeleccionada === "D" &&
                   respostaCorrectaTest !== "D" && (
-                    <span aria-label="Resposta incorrecta"> ✕</span>
+                    <span aria-label="Resposta incorrecta"> <X size={20} strokeWidth={2.5} aria-hidden="true" /> </span>
                   )}
 
               </button>
@@ -1738,7 +1751,7 @@ if (
             onClick={() => setPantalla("preguntes")}
             aria-label="Tornar a les preguntes"
           >
-            <span aria-hidden="true">↩</span>
+            <ArrowLeft size={20} strokeWidth={2} aria-hidden="true" />
             Tornar
           </button>
 
@@ -1845,7 +1858,7 @@ if (pantalla === "questionaris") {
             onClick={() => setPantalla("menu")}
             aria-label="Tornar al menú"
           >
-            <span aria-hidden="true">↩</span>
+            <ArrowLeft size={20} strokeWidth={2} aria-hidden="true" />
             Tornar
           </button>
 
@@ -1913,10 +1926,6 @@ if (pantalla === "preguntes") {
           <span>StudyFlow</span>
         </a>
 
-        <span className="header-label">
-          El teu espai d’estudi
-        </span>
-
         <div className="header-user">
           <span>Hola, {usuari.nom}</span>
 
@@ -1938,7 +1947,7 @@ if (pantalla === "preguntes") {
                   type="button"
                   onClick={obrirEstadistiques}
                 >
-                  📊 El meu progrés
+                  <ChartColumn size={20} strokeWidth={2} aria-hidden="true" /> El meu progrés
                 </button>
 
                 <button
@@ -1949,7 +1958,8 @@ if (pantalla === "preguntes") {
                     tancarSessio();
                   }}
                 >
-                  ↪ Tancar sessió
+                  <LogOut size={20} strokeWidth={2} aria-hidden="true" />
+                  Tancar sessió
                 </button>
               </div>
             )}
@@ -2033,7 +2043,9 @@ if (pantalla === "preguntes") {
                                 : "pendent"
                           }`}
                         >
-                          {estat === "Completat" ? "✓ " : ""}
+                          {estat === "Completat" && (
+                            <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+                          )}
                           {estat}
                         </span>
 
@@ -2055,7 +2067,7 @@ if (pantalla === "preguntes") {
             onClick={() => setPantalla("questionaris")}
             aria-label="Tornar als qüestionaris"
           >
-            <span aria-hidden="true">↩</span>
+            <ArrowLeft size={20} strokeWidth={2} aria-hidden="true" />
             Tornar
           </button>
 
@@ -2158,9 +2170,14 @@ if (pantalla === "preguntes") {
                     : "estat-pendent"
                 }`}
               >
-                {preguntesCompletades.includes(pregunta.id)
-                  ? "✓ Completada"
-                  : "Pendent"}
+                {preguntesCompletades.includes(pregunta.id) ? (
+                  <>
+                    <Check size={16} strokeWidth={2.5} aria-hidden="true" />
+                    Completada
+                  </>
+                ) : (
+                  "Pendent"
+                )}
               </span>
             </button>
           ))}
@@ -2207,7 +2224,6 @@ if (pantalla === "preguntes") {
                       );
                     }
 
-                    // Recuperar el nou qüestionari i les seves preguntes
                     const respostaQuestionaris = await apiFetch("/api/questionaris");
 
                     if (!respostaQuestionaris.ok) {
@@ -2226,7 +2242,6 @@ if (pantalla === "preguntes") {
                       throw new Error("No s'ha trobat el qüestionari adaptat generat");
                     }
 
-                    // Obrir directament el qüestionari adaptat
                     await obrirQuestionari(nouQuestionari);
 
                   } catch (error) {
@@ -2240,13 +2255,18 @@ if (pantalla === "preguntes") {
                   }
                 }}
               >
-                {adaptatCreat
-                  ? "✓ Qüestionari adaptat creat"
-                  : generantAdaptat
-                    ? "Generant qüestionari..."
-                    : questionariComplet
-                      ? "Generar qüestionari adaptat"
-                      : `Completa les preguntes (${totalCompletades}/5)`}
+                {adaptatCreat ? (
+                  <>
+                    <Check size={20} strokeWidth={2.5} aria-hidden="true" />
+                    Qüestionari adaptat creat
+                  </>
+                ) : generantAdaptat ? (
+                  "Generant qüestionari..."
+                ) : questionariComplet ? (
+                  "Generar qüestionari adaptat"
+                ) : (
+                  `Completa les preguntes (${totalCompletades}/5)`
+                )}
               </button>
 
               {!questionariComplet && !adaptatCreat && (
@@ -2315,7 +2335,7 @@ if (pantalla === "resums") {
                   type="button"
                   onClick={obrirEstadistiques}
                 >
-                  📊 El meu progrés
+                  <ChartColumn size={20} strokeWidth={2} aria-hidden="true" /> El meu progrés
                 </button>
 
                 <button
@@ -2326,7 +2346,8 @@ if (pantalla === "resums") {
                     tancarSessio();
                   }}
                 >
-                  ↪ Tancar sessió
+                  <LogOut size={20} strokeWidth={2} aria-hidden="true" />
+                  Tancar sessió
                 </button>
               </div>
             )}
@@ -2342,7 +2363,7 @@ if (pantalla === "resums") {
             onClick={() => setPantalla("menu")}
             aria-label="Tornar al menú"
           >
-            <span aria-hidden="true">↩</span>
+            <ArrowLeft size={20} strokeWidth={2} aria-hidden="true" />
             Tornar
           </button>
 
@@ -2441,7 +2462,7 @@ if (pantalla === "resums") {
                       }
                     }}
                   >
-                    ✓
+                    <Check size={20} strokeWidth={2.5} aria-hidden="true" />
                   </button>
 
                   <button
@@ -2452,7 +2473,7 @@ if (pantalla === "resums") {
                     disabled={guardantTitol}
                     onClick={() => setResumEditant(null)}
                   >
-                    ✕
+                    <X size={20} strokeWidth={2.5} aria-hidden="true" />
                   </button>
                 </div>
               ) : (
@@ -2478,7 +2499,7 @@ if (pantalla === "resums") {
                       setTitolEditat(resum.titol);
                     }}
                   >
-                    ✏️
+                    <Pencil size={20} strokeWidth={2} aria-hidden="true" />
                   </button>
 
                   <button
@@ -2494,7 +2515,7 @@ if (pantalla === "resums") {
                       setErrorEliminacio("");
                     }}
                   >
-                    🗑️
+                    <Trash2 size={20} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </div>
               )}
@@ -2513,7 +2534,7 @@ if (pantalla === "resums") {
           <span className="logo-icon">S</span>
           <span>StudyFlow</span>
         </a>
-        <span className="header-label">El teu espai d’estudi</span>
+
         <div className="header-user">
           <span>Hola, {usuari.nom}</span>
 
@@ -2535,7 +2556,7 @@ if (pantalla === "resums") {
                   type="button"
                   onClick={obrirEstadistiques}
                 >
-                  📊 El meu progrés
+                  <ChartColumn size={20} strokeWidth={2} aria-hidden="true" /> El meu progrés
                 </button>
 
                 <button
@@ -2546,7 +2567,8 @@ if (pantalla === "resums") {
                     tancarSessio();
                   }}
                 >
-                  ↪ Tancar sessió
+                  <LogOut size={20} strokeWidth={2} aria-hidden="true" />
+                  Tancar sessió
                 </button>
               </div>
             )}
@@ -2570,7 +2592,9 @@ if (pantalla === "resums") {
 
         <section className="study-card">
           <div className="section-heading">
-            <div className="heading-icon">✎</div>
+            <div className="heading-icon">
+              <Pencil size={24} strokeWidth={2} aria-hidden="true" />
+            </div>
             <div>
               <h2>Comencem a estudiar</h2>
               <p>Enganxa els apunts o selecciona un PDF.</p>
@@ -2630,7 +2654,7 @@ if (pantalla === "resums") {
               setPantalla("menu");
             }}
           >
-            📚 El meu material
+            <LibraryBig size={20} strokeWidth={2} aria-hidden="true" /> El meu material
           </button>
 
           {missatge && (
@@ -2648,7 +2672,9 @@ if (pantalla === "resums") {
           </article>
 
           <article className="feature-card">
-            <span className="feature-icon green">✓</span>
+            <span className="feature-icon green">
+              <Check size={24} strokeWidth={2.5} aria-hidden="true" />
+            </span>
             <h3>Practica i repassa</h3>
             <p>Posa a prova els teus coneixements amb preguntes.</p>
           </article>
