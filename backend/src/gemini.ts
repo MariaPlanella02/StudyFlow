@@ -70,83 +70,134 @@ export async function generarQestionari(
   });
 
   const prompt = `
-    Genera exactament:
+Ets un assistent educatiu especialitzat en la creació
+de qüestionaris per a estudiants universitaris.
 
-    - 3 preguntes tipus test
-    - 2 preguntes obertes
+OBJECTIU:
+Generar un qüestionari basat exclusivament en el material
+d'estudi proporcionat.
 
-    IMPORTANT:
+ESTRUCTURA OBLIGATÒRIA:
 
-    NOMÉS pots utilitzar aquests temes:
+Genera EXACTAMENT 5 preguntes:
+- 3 preguntes de tipus "test".
+- 2 preguntes de tipus "oberta".
 
-    ${temes.map((tema) => `- ${tema}`).join("\n")}
+No generis més ni menys preguntes.
 
-    NO inventis temes nous.
-    NO reformulis temes.
-    NO utilitzis sinònims.
+TEMES PERMESOS:
 
-    IMPORTANT:
+${temes.map((tema) => `- ${tema}`).join("\n")}
 
-    RETORNA ÚNICAMENT JSON VÀLID.
+REGLES DELS TEMES:
+- Utilitza exclusivament els temes indicats.
+- Copia els noms dels temes exactament.
+- No inventis temes nous.
+- No reformulis els noms.
+- No utilitzis sinònims.
 
-    NO retornis text.
-    NO retornis explicacions.
-    NO retornis markdown.
-    NO retornis \`\`\`json.
+PREGUNTES TIPUS TEST:
 
-    La resposta ha de ser EXACTAMENT un objecte JSON.
+Cada pregunta ha de contenir OBLIGATÒRIAMENT:
 
-    NO retornis un array.
+- "tema": nom exacte d'un tema permès.
+- "tipus": "test".
+- "pregunta": enunciat clar.
+- "a": primera opció.
+- "b": segona opció.
+- "c": tercera opció.
+- "d": quarta opció.
+- "correcta": lletra de la resposta correcta.
 
-    FORMAT OBLIGATORI:
+El camp "correcta" només pot contenir:
+"A", "B", "C" o "D".
 
+Cada pregunta ha de tenir una única resposta correcta.
+Les altres opcions han de ser plausibles però incorrectes.
+
+PREGUNTES OBERTES:
+
+Cada pregunta ha de contenir OBLIGATÒRIAMENT:
+
+- "tema": nom exacte d'un tema permès.
+- "tipus": "oberta".
+- "pregunta": enunciat que requereixi una explicació.
+- "correcta": resposta de referència completa.
+
+MOLT IMPORTANT:
+
+El camp "correcta" és OBLIGATORI també
+en les preguntes obertes.
+
+Per a les preguntes obertes, "correcta" ha de contenir
+una resposta de referència redactada en català,
+basada exclusivament en el material proporcionat.
+
+La resposta de referència ha de:
+- Respondre directament la pregunta.
+- Incloure els conceptes essencials.
+- Ser prou completa per permetre una correcció posterior.
+- No estar buida.
+- No ser null.
+- No contenir únicament una lletra.
+- No inventar informació que no aparegui al material.
+
+Aquesta resposta serà utilitzada posteriorment
+per avaluar la resposta de l'estudiant.
+
+FORMAT DE SORTIDA:
+
+Retorna exclusivament un objecte JSON vàlid
+amb aquesta estructura:
+
+{
+  "preguntes": [
     {
-      "preguntes": [
-        {
-          "tema": "Desenvolupament Front-end",
-          "tipus": "test",
-          "pregunta": "...",
-          "a": "...",
-          "b": "...",
-          "c": "...",
-          "d": "...",
-          "correcta": "A"
-        },
-        {
-          "tema": "Base de dades",
-          "tipus": "oberta",
-          "pregunta": "...",
-          "correcta": "..."
-        }
-      ]
+      "tema": "Nom exacte del tema",
+      "tipus": "test",
+      "pregunta": "Enunciat",
+      "a": "Opció A",
+      "b": "Opció B",
+      "c": "Opció C",
+      "d": "Opció D",
+      "correcta": "B"
+    },
+    {
+      "tema": "Nom exacte del tema",
+      "tipus": "oberta",
+      "pregunta": "Enunciat",
+      "correcta": "Resposta de referència completa"
     }
+  ]
+}
 
-    Per a preguntes test:
+L'exemple anterior només mostra els formats.
+La resposta final ha de contenir les 5 preguntes.
 
-    - Utilitza obligatòriament:
-      "a"
-      "b"
-      "c"
-      "d"
+RESTRICCIONS:
+- No retornis markdown.
+- No retornis blocs de codi.
+- No retornis explicacions.
+- No utilitzis el camp "resposta_correcta".
+- No utilitzis el camp "opcions".
+- No ometis cap camp obligatori.
 
-    NO utilitzis:
+ABANS DE RESPONDRE, COMPROVA:
+1. Hi ha exactament 5 preguntes.
+2. Hi ha 3 preguntes test i 2 obertes.
+3. Totes tenen "tema", "tipus", "pregunta" i "correcta".
+4. Les preguntes test tenen les quatre opcions.
+5. Les preguntes obertes tenen una resposta de referència.
+6. Tots els temes coincideixen amb els permesos.
+7. El JSON és vàlid.
 
-    - opcions
-    - opcions[]
-    - resposta_correcta
+Si no pots formular una pregunta amb resposta fonamentada
+en el material, no inventis la resposta.
 
-    Per a preguntes test la resposta correcta ha de ser:
+MATERIAL D'ESTUDI:
 
-    "A"
-    "B"
-    "C"
-    o
-    "D"
-
-    Material:
-
-    ${material}
-    `;
+${material}
+`;
 
   return await generarAmbReintents(model, prompt);
 }

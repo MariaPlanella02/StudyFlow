@@ -297,6 +297,34 @@ app.post("/api/material", async (req, res) => {
 
     const preguntes = JSON.parse(quiz);
 
+    const llista = preguntes.preguntes;
+
+    if (
+      !Array.isArray(llista) ||
+      llista.length !== 5 ||
+      llista.filter((p: any) => p.tipus === "test").length !== 3 ||
+      llista.filter((p: any) => p.tipus === "oberta").length !== 2 ||
+      !llista.every(
+        (p: any) =>
+          typeof p.tema === "string" &&
+          temes.temes.includes(p.tema) &&
+          typeof p.pregunta === "string" &&
+          p.pregunta.trim() !== "" &&
+          typeof p.correcta === "string" &&
+          p.correcta.trim() !== "" &&
+          (p.tipus === "oberta" ||
+            (["A", "B", "C", "D"].includes(p.correcta.trim().toUpperCase()) &&
+              ["a", "b", "c", "d"].every(
+                (opcio) =>
+                  typeof p[opcio] === "string" && p[opcio].trim() !== "",
+              ))),
+      )
+    ) {
+      throw new Error(
+        "Gemini no ha generat les 5 preguntes amb tots els camps obligatoris",
+      );
+    }
+
     const questionariResult = await pool.query(
       `
         INSERT INTO questionari (

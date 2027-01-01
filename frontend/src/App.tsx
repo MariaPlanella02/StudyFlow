@@ -860,83 +860,166 @@ if (comprovantSessio) {
     );
   }
 
-  if (!usuari) {
-    return (
-      <div className="app">
-        <main className="main-content">
-          <section className="study-card">
-            <h1>StudyFlow</h1>
+if (!usuari) {
+  return (
+    <div className="app auth-page">
+      <main className="auth-main">
+        <section className="study-card auth-card">
 
+          <div className="auth-brand">
+            <div className="auth-logo">S</div>
+            <h1>StudyFlow</h1>
+            <p>El teu aprenentatge, al teu ritme</p>
+          </div>
+
+          <div className="auth-tabs">
+            <button
+              type="button"
+              className={`auth-tab ${
+                modeAcces === "login" ? "active" : ""
+              }`}
+              aria-pressed={modeAcces === "login"}
+              onClick={() => {
+                setModeAcces("login");
+                setErrorAcces("");
+              }}
+            >
+              Iniciar sessió
+            </button>
+
+            <button
+              type="button"
+              className={`auth-tab ${
+                modeAcces === "registre" ? "active" : ""
+              }`}
+              aria-pressed={modeAcces === "registre"}
+              onClick={() => {
+                setModeAcces("registre");
+                setErrorAcces("");
+              }}
+            >
+              Crear compte
+            </button>
+          </div>
+
+          <div className="auth-heading">
             <h2>
               {modeAcces === "login"
-                ? "Iniciar sessió"
-                : "Crear un compte"}
+                ? "Benvingut de nou!"
+                : "Comença amb StudyFlow"}
             </h2>
 
+            <p>
+              {modeAcces === "login"
+                ? "Accedeix al teu espai d'estudi."
+                : "Crea el teu compte i comença a aprendre."}
+            </p>
+          </div>
+
+          <form
+            className="auth-form"
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!carregantAcces) {
+                void gestionarAcces();
+              }
+            }}
+          >
             {modeAcces === "registre" && (
-              <>
-                <label>Nom</label>
+              <div className="auth-field">
+                <label htmlFor="auth-nom">Nom</label>
                 <input
+                  id="auth-nom"
                   type="text"
+                  autoComplete="name"
                   value={nomAcces}
                   onChange={(e) => setNomAcces(e.target.value)}
                   placeholder="El teu nom"
+                  required
                 />
-              </>
+              </div>
             )}
 
-            <label>Correu electrònic</label>
-            <input
-              type="email"
-              value={emailAcces}
-              onChange={(e) => setEmailAcces(e.target.value)}
-              placeholder="exemple@correu.com"
-            />
+            <div className="auth-field">
+              <label htmlFor="auth-email">
+                Correu electrònic
+              </label>
+              <input
+                id="auth-email"
+                type="email"
+                autoComplete="email"
+                value={emailAcces}
+                onChange={(e) => setEmailAcces(e.target.value)}
+                placeholder="exemple@correu.com"
+                required
+              />
+            </div>
 
-            <label>Contrasenya</label>
-            <input
-              type="password"
-              value={contrasenyaAcces}
-              onChange={(e) => setContrasenyaAcces(e.target.value)}
-              placeholder="La teva contrasenya"
-            />
+            <div className="auth-field">
+              <label htmlFor="auth-password">
+                Contrasenya
+              </label>
+              <input
+                id="auth-password"
+                type="password"
+                autoComplete={
+                  modeAcces === "login"
+                    ? "current-password"
+                    : "new-password"
+                }
+                value={contrasenyaAcces}
+                onChange={(e) =>
+                  setContrasenyaAcces(e.target.value)
+                }
+                placeholder="La teva contrasenya"
+                required
+              />
+            </div>
 
             {errorAcces && (
-              <p className="feedback">{errorAcces}</p>
+              <p className="feedback" role="status">
+                {errorAcces}
+              </p>
             )}
 
             <button
-              className="primary-button"
+              type="submit"
+              className="primary-button auth-submit"
               disabled={carregantAcces}
-              onClick={gestionarAcces}
             >
               {carregantAcces
                 ? "Carregant..."
                 : modeAcces === "login"
-                  ? "Entrar"
-                  : "Registrar-se"}
+                  ? "Entrar →"
+                  : "Crear compte →"}
             </button>
+          </form>
 
-            <p>
-              <button
-                type="button"
-                onClick={() => {
-                  setModeAcces(
-                    modeAcces === "login" ? "registre" : "login"
-                  );
-                  setErrorAcces("");
-                }}
-              >
-                {modeAcces === "login"
-                  ? "No tens compte? Registra't"
-                  : "Ja tens compte? Inicia sessió"}
-              </button>
-            </p>
-          </section>
-        </main>
-      </div>
-    );
-  }
+          <p className="auth-footer">
+            {modeAcces === "login"
+              ? "Encara no tens compte?"
+              : "Ja tens un compte?"}
+
+            <button
+              type="button"
+              onClick={() => {
+                setModeAcces(
+                  modeAcces === "login" ? "registre" : "login"
+                );
+                setErrorAcces("");
+              }}
+            >
+              {modeAcces === "login"
+                ? "Registra't"
+                : "Inicia sessió"}
+            </button>
+          </p>
+
+        </section>
+      </main>
+    </div>
+  );
+}
 
   async function carregarProgresPreguntes(
     llistaPreguntes: any[],
